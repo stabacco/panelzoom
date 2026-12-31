@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
   <title>PanelZoom — Comic Book Reader</title>
   <style>
     :root {
@@ -417,6 +418,56 @@
       -webkit-user-drag: none;
       -webkit-touch-callout: none;
       -webkit-user-select: none;
+    }
+
+    .page-error {
+      width: min(440px, 84vw);
+      padding: 28px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .page-error strong {
+      color: #fca5a5;
+      font-size: 14px;
+    }
+
+    .page-error code {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 4px 8px;
+      border-radius: 6px;
+      color: var(--text);
+    }
+
+    .page-error-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .page-error a {
+      color: #fcd34d;
+      text-decoration: none;
+      font-size: 12.5px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .page-error a:hover {
+      background: rgba(245, 158, 11, 0.22);
     }
 
     .spread.double .page-slot img {
@@ -1082,7 +1133,7 @@
 
     <!-- Loupe / Magnifier Lens -->
     <div id="loupe" class="loupe">
-      <img id="loupeImg" alt="" draggable="false" />
+      <img id="loupeImg" alt="" draggable="false" referrerpolicy="no-referrer" />
       <div id="loupeBadge" class="loupe-badge">2.5×</div>
     </div>
 
@@ -1718,10 +1769,37 @@
           slot.className = "page-slot";
 
           const img = document.createElement("img");
+          img.referrerPolicy = "no-referrer";
           img.src = page.url;
           img.alt = page.name || `Page ${pageIdx + 1}`;
           img.draggable = false;
           img.dataset.pageIndex = String(pageIdx);
+          img.addEventListener("error", () => {
+            if (slot.querySelector(".page-error")) return;
+            img.style.display = "none";
+            const isMixed = window.location.protocol === "https:" && /^http:\/\//i.test(page.url);
+            const reason = isMixed
+              ? "Blocked as mixed content (HTTP image on an HTTPS page). Use an https:// URL or load local files."
+              : "The host may have returned 404 (not found), blocked embedding/hotlinking (403), or timed out.";
+            const box = document.createElement("div");
+            box.className = "page-error";
+            box.innerHTML =
+              `<strong>Could not load page ${pageIdx + 1}</strong>` +
+              `<span>${reason}</span>` +
+              `<code title="${escapeHtml(page.url)}">${escapeHtml(page.url)}</code>` +
+              `<div class="page-error-actions">` +
+              `<button type="button" class="btn-retry">Retry</button>` +
+              `<a href="${escapeHtml(page.url)}" target="_blank" rel="noopener noreferrer">Open image</a>` +
+              `</div>`;
+            box.querySelector(".btn-retry").addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              box.remove();
+              img.style.display = "block";
+              img.src = page.url;
+            });
+            box.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+            slot.appendChild(box);
+          });
           slot.appendChild(img);
           el.spread.appendChild(slot);
           loadedImgs.push(img);
@@ -1789,6 +1867,7 @@
         for (const offset of [visible[visible.length - 1] + 1, visible[visible.length - 1] + 2, visible[0] - 1]) {
           if (offset >= 0 && offset < total) {
             const preload = new Image();
+            preload.referrerPolicy = "no-referrer";
             preload.src = state.pages[offset].url;
           }
         }
@@ -1803,6 +1882,7 @@
           if (getVisibleIndices(state.index).includes(idx)) item.classList.add("active");
 
           const img = document.createElement("img");
+          img.referrerPolicy = "no-referrer";
           img.src = page.url;
           img.loading = "lazy";
           img.alt = `Page ${idx + 1}`;
@@ -2999,7 +3079,11 @@
           if (urls.length > 1) lines.push(urls[1]);
           if (urls.length > 3) lines.push("…");
           if (urls.length > 2) lines.push(urls[urls.length - 1]);
-          rangePreview.innerHTML = lines.map((line, i) => i === 0 ? line : escapeHtml(line)).join("<br/>");
+          let html = lines.map((line, i) => i === 0 ? line : escapeHtml(line)).join("<br/>");
+          if (window.location.protocol === "https:" && urls.some(u => /^http:\/\//i.test(u))) {
+            html += `<br/><span style="color:#fca5a5;">Warning: http:// URLs are blocked on HTTPS sites (GitHub Pages). Use https:// instead.</span>`;
+          }
+          rangePreview.innerHTML = html;
         } catch (err) {
           rangePreview.textContent = err.message || "Invalid range.";
         }
