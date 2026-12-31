@@ -2544,6 +2544,34 @@
         pageMotion.tgtS = S;
       }
 
+      function applyPageDragPan(tx, ty) {
+        if (!zoomBaseRect) return;
+        const S = prefs.zoomScale;
+        const stageRect = el.stage.getBoundingClientRect();
+        const scaledW = zoomBaseRect.width * S;
+        const scaledH = zoomBaseRect.height * S;
+
+        let minX, maxX, minY, maxY;
+        if (scaledW <= stageRect.width) {
+          const centeredX = (stageRect.width - scaledW) / 2 - (zoomBaseRect.left - stageRect.left);
+          minX = maxX = centeredX;
+        } else {
+          maxX = stageRect.left - zoomBaseRect.left;
+          minX = stageRect.right - zoomBaseRect.left - scaledW;
+        }
+        if (scaledH <= stageRect.height) {
+          const centeredY = (stageRect.height - scaledH) / 2 - (zoomBaseRect.top - stageRect.top);
+          minY = maxY = centeredY;
+        } else {
+          maxY = stageRect.top - zoomBaseRect.top;
+          minY = stageRect.bottom - zoomBaseRect.top - scaledH;
+        }
+
+        pageMotion.tgtX = Math.max(minX, Math.min(maxX, tx));
+        pageMotion.tgtY = Math.max(minY, Math.min(maxY, ty));
+        pageMotion.tgtS = S;
+      }
+
       function computeLensTarget(clientX, clientY, snapPosition = false) {
         if (!activeLensTarget) return;
         const rect = activeLensTarget.getBoundingClientRect();
@@ -2663,6 +2691,8 @@
           type: activePointerType,
           x: e.clientX,
           y: e.clientY,
+          startTx: pageMotion.tgtX,
+          startTy: pageMotion.tgtY,
           moved: false,
           img
         };
@@ -2689,6 +2719,18 @@
 
         if (e.pointerType === "touch") {
           if (!downInfo || e.pointerId !== downInfo.id) return;
+          activePointerType = "touch";
+          if (prefs.zoomMode !== "lens") {
+            // Natural 1:1 grab-and-drag: page follows finger movement
+            lastPointerX = e.clientX;
+            lastPointerY = e.clientY;
+            applyPageDragPan(
+              downInfo.startTx + (e.clientX - downInfo.x),
+              downInfo.startTy + (e.clientY - downInfo.y)
+            );
+            ensureAnimLoop();
+            return;
+          }
         } else {
           if (!e.isPrimary) return;
           if (!el.stage.contains(e.target)) return;
@@ -2792,6 +2834,7 @@
       }
 
       function setZoomScale(val) {
+        const prevS = pageMotion.tgtS || prefs.zoomScale;
         const clamped = Math.max(1.5, Math.min(5.0, Math.round(val * 4) / 4));
         prefs.zoomScale = clamped;
         el.zoomRange.value = String(clamped);
@@ -2800,8 +2843,20 @@
         savePrefs();
         if (state.isZooming) {
           if (state.activePanelIdx >= 0) return;
-          if (prefs.zoomMode !== "lens") computePageTarget(lastPointerX, lastPointerY);
-          else computeLensTarget(lastPointerX, lastPointerY, false);
+          if (prefs.zoomMode !== "lens") {
+            if (activePointerType === "touch" && zoomBaseRect) {
+              const stageRect = el.stage.getBoundingClientRect();
+              const vcx = stageRect.left + stageRect.width / 2;
+              const vcy = stageRect.top + stageRect.height / 2;
+              const rcx = (vcx - zoomBaseRect.left - pageMotion.tgtX) / Math.max(0.01, prevS);
+              const rcy = (vcy - zoomBaseRect.top - pageMotion.tgtY) / Math.max(0.01, prevS);
+              applyPageDragPan(vcx - zoomBaseRect.left - rcx * clamped, vcy - zoomBaseRect.top - rcy * clamped);
+            } else {
+              computePageTarget(lastPointerX, lastPointerY);
+            }
+          } else {
+            computeLensTarget(lastPointerX, lastPointerY, false);
+          }
           ensureAnimLoop();
         }
       }
