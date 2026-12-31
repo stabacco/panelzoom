@@ -1,0 +1,3236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PanelZoom — Comic Book Reader</title>
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --bg-elevated: #14161d;
+      --surface: rgba(20, 22, 29, 0.86);
+      --surface-solid: #1a1d26;
+      --border: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.2);
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.18);
+      --danger: #ef4444;
+      --radius: 10px;
+      --toolbar-h: 56px;
+      --bottom-h: 52px;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* Subtle ambient background pattern */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 20px 20px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* Top Toolbar */
+    .toolbar {
+      position: relative;
+      z-index: 30;
+      height: var(--toolbar-h);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 14px;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 10px;
+      margin-right: 4px;
+      border-right: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .brand-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: #0b0c10;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 13px;
+      letter-spacing: -0.04em;
+      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.35);
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .comic-title {
+      font-size: 12px;
+      color: var(--text-muted);
+      max-width: 190px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-left: 2px;
+    }
+
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 4px;
+      flex-shrink: 0;
+    }
+
+    button, .btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
+    }
+
+    button:hover, .btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--border);
+    }
+
+    button:active, .btn:active {
+      transform: translateY(1px);
+    }
+
+    button.active {
+      background: var(--accent-soft);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #0b0c10;
+      font-weight: 650;
+    }
+
+    button.primary:hover {
+      background: #fbbf24;
+      border-color: transparent;
+    }
+
+    button.icon-only {
+      width: 32px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    button svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .segmented button {
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+
+    .segmented button.active {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: transparent;
+      color: var(--text);
+    }
+
+    .zoom-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .zoom-control input[type="range"] {
+      width: 72px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .zoom-val {
+      min-width: 32px;
+      text-align: right;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    /* Main Stage */
+    .stage {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      min-height: 0;
+      touch-action: none;
+      cursor: zoom-in;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+    }
+
+    .stage.fit-width {
+      overflow-y: auto;
+      align-items: flex-start;
+      padding: 16px 0;
+    }
+
+    .stage.is-zooming {
+      cursor: zoom-out;
+    }
+
+    .stage.is-zooming.lens-mode {
+      cursor: crosshair;
+    }
+
+    .stage.panel-mode:not(.is-zooming) {
+      cursor: pointer;
+    }
+
+    .stage.is-zooming.panel-mode .nav-arrow:not(:disabled) {
+      opacity: 0.45;
+      pointer-events: auto;
+    }
+
+    .stage.is-zooming.panel-mode:hover .nav-arrow:not(:disabled) {
+      opacity: 0.85;
+    }
+
+    /* Panel Hover Highlight & Spotlight Dim */
+    .panel-hover-box {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 12;
+      pointer-events: none;
+      border: 2px solid rgba(245, 158, 11, 0.85);
+      background: rgba(245, 158, 11, 0.08);
+      border-radius: 6px;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+      opacity: 0;
+      transition: opacity 0.14s ease, transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), width 0.16s cubic-bezier(0.16, 1, 0.3, 1), height 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: transform, width, height, opacity;
+    }
+
+    .panel-hover-box.visible {
+      opacity: 1;
+    }
+
+    .panel-hover-tag {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: rgba(11, 12, 16, 0.85);
+      color: #fcd34d;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    .panel-spotlight {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 11;
+      pointer-events: none;
+      border-radius: 6px;
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 0 0 9999px rgba(6, 7, 10, 0.72);
+      opacity: 0;
+      will-change: transform, width, height, opacity;
+    }
+
+    .panel-grid-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .panel-grid-cell {
+      position: absolute;
+      border: 2px dashed rgba(245, 158, 11, 0.78);
+      background: rgba(245, 158, 11, 0.09);
+      border-radius: 4px;
+    }
+
+    .panel-grid-num {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #0b0c10;
+      font-size: 11px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .spread-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      max-height: 100%;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    .spread-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform, opacity;
+    }
+
+    .spread {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 12px;
+    }
+
+    .spread.rtl {
+      flex-direction: row-reverse;
+    }
+
+    .page-slot {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow);
+      background: #111318;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .page-slot img {
+      display: block;
+      max-height: calc(100vh - var(--toolbar-h) - var(--bottom-h) - 28px);
+      max-width: calc(100vw - 40px);
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      pointer-events: auto;
+      -webkit-user-drag: none;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+    }
+
+    .spread.double .page-slot img {
+      max-width: calc(50vw - 24px);
+    }
+
+    .stage.fit-width .page-slot img {
+      max-height: none;
+      width: min(100vw - 48px, 1100px);
+      max-width: none;
+    }
+
+    .stage.fit-width .spread.double .page-slot img {
+      width: min(50vw - 26px, 760px);
+      max-width: none;
+    }
+
+    .stage.fit-original .page-slot img {
+      max-height: none;
+      max-width: none;
+      width: auto;
+      height: auto;
+    }
+
+    /* Navigation zones */
+    .nav-arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 15;
+      width: 44px;
+      height: 72px;
+      border-radius: 12px;
+      background: rgba(15, 17, 23, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      opacity: 0;
+      transition: opacity 0.18s ease, background 0.15s ease;
+    }
+
+    .stage:hover .nav-arrow:not(:disabled) {
+      opacity: 0.72;
+    }
+
+    .stage.is-zooming .nav-arrow {
+      opacity: 0 !important;
+      pointer-events: none;
+    }
+
+    .nav-arrow:hover {
+      opacity: 1 !important;
+      background: rgba(20, 22, 29, 0.9);
+      border-color: var(--border-strong);
+    }
+
+    .nav-arrow.prev { left: 14px; }
+    .nav-arrow.next { right: 14px; }
+    .nav-arrow svg { width: 22px; height: 22px; }
+
+    /* Loupe / Magnifier Lens */
+    .loupe {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 40;
+      pointer-events: none;
+      width: min(380px, calc(100vw - 24px));
+      height: min(250px, calc(45vh));
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.88);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(0, 0, 0, 0.5);
+      background: #0b0c10;
+      opacity: 0;
+      transform-origin: center center;
+      will-change: transform, opacity;
+    }
+
+    .loupe img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      pointer-events: none;
+      max-width: none;
+      max-height: none;
+      will-change: transform;
+      -webkit-user-drag: none;
+    }
+
+    .loupe-badge {
+      position: absolute;
+      bottom: 8px;
+      right: 10px;
+      background: rgba(0, 0, 0, 0.7);
+      color: #fcd34d;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+      backdrop-filter: blur(6px);
+    }
+
+    /* Live Zoom HUD pill */
+    .zoom-hud {
+      position: fixed;
+      top: calc(var(--toolbar-h) + 12px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      z-index: 45;
+      pointer-events: none;
+      background: rgba(12, 14, 18, 0.85);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .zoom-hud.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Subtle onboarding hint */
+    .hint-pill {
+      position: fixed;
+      bottom: calc(var(--bottom-h) + 12px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      pointer-events: none;
+      background: rgba(15, 17, 23, 0.82);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: opacity 0.35s ease;
+    }
+
+    .hint-pill strong {
+      color: var(--text);
+    }
+
+    .hint-pill.hidden {
+      opacity: 0;
+    }
+
+    /* Bottom Bar */
+    .bottom-bar {
+      position: relative;
+      z-index: 30;
+      height: var(--bottom-h);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 16px;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .page-indicator {
+      font-size: 12.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      min-width: 78px;
+      color: var(--text);
+    }
+
+    .page-indicator span {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .scrubber {
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+
+    .scrubber input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .scrubber.rtl input[type="range"] {
+      direction: rtl;
+    }
+
+    /* Thumbnail Drawer */
+    .thumb-drawer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: var(--bottom-h);
+      height: 138px;
+      background: rgba(12, 14, 18, 0.94);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border-strong);
+      z-index: 28;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      overflow-x: auto;
+      transform: translateY(100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+
+    .thumb-drawer.open {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .thumb-item {
+      position: relative;
+      flex: 0 0 auto;
+      height: 108px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 2px solid transparent;
+      cursor: pointer;
+      background: #1a1d26;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+
+    .thumb-item:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    .thumb-item.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+    }
+
+    .thumb-item img {
+      height: 100%;
+      width: auto;
+      display: block;
+      object-fit: cover;
+    }
+
+    .thumb-label {
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.78);
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Drag & Drop Overlay */
+    .drop-overlay {
+      position: fixed;
+      inset: 14px;
+      z-index: 60;
+      border: 2px dashed var(--accent);
+      border-radius: 18px;
+      background: rgba(11, 12, 16, 0.88);
+      backdrop-filter: blur(8px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .drop-overlay.visible {
+      display: flex;
+    }
+
+    .drop-overlay h2 {
+      font-size: 20px;
+      color: #fcd34d;
+    }
+
+    .drop-overlay p {
+      color: var(--text-muted);
+      font-size: 13.5px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: min(520px, 100%);
+      background: var(--surface-solid);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-header h3 {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .modal p {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .modal textarea {
+      width: 100%;
+      height: 160px;
+      resize: vertical;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f1117;
+      color: var(--text);
+      padding: 12px;
+      font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+      outline: none;
+      user-select: text;
+    }
+
+    .modal textarea:focus, .modal input[type="text"]:focus, .modal input[type="number"]:focus {
+      border-color: var(--accent);
+    }
+
+    .modal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .modal-field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .modal input[type="text"], .modal input[type="number"] {
+      width: 100%;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #0f1117;
+      color: var(--text);
+      padding: 9px 11px;
+      font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+      outline: none;
+      user-select: text;
+    }
+
+    .modal-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+
+    .range-preview {
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(11, 12, 16, 0.72);
+      padding: 10px 12px;
+      font: 11.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+
+    .range-preview strong {
+      color: #fcd34d;
+    }
+
+    .tab-bar {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+      align-self: flex-start;
+    }
+
+    .tab-bar button {
+      height: 28px;
+      padding: 0 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+    }
+
+    .tab-bar button.active {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: transparent;
+      color: var(--text);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .kbd-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 8px 16px;
+      font-size: 13px;
+      align-items: center;
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 2px 7px;
+      font: 600 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #f3f4f6;
+      background: #272b38;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 5px;
+      text-align: center;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: calc(var(--toolbar-h) + 12px);
+      right: 16px;
+      z-index: 80;
+      background: #1f2430;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 12.5px;
+      padding: 9px 14px;
+      border-radius: 9px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast.error {
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+    }
+
+    /* File menu dropdown */
+    .dropdown {
+      position: relative;
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      min-width: 210px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      padding: 5px;
+      display: none;
+      flex-direction: column;
+      z-index: 50;
+    }
+
+    .dropdown-menu.open {
+      display: flex;
+    }
+
+    .dropdown-menu button {
+      width: 100%;
+      justify-content: flex-start;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 7px;
+      font-size: 12.5px;
+    }
+
+    .dropdown-menu .sep {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 6px;
+    }
+
+    /* Responsive tweaks */
+    @media (max-width: 980px) {
+      .comic-title, .brand-title, .zoom-control .hide-sm {
+        display: none;
+      }
+      .brand {
+        padding-right: 6px;
+        border-right: none;
+      }
+      .zoom-control input[type="range"] {
+        width: 54px;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .hide-xs { display: none !important; }
+      .toolbar { padding: 0 8px; gap: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Toolbar -->
+    <header class="toolbar">
+      <div class="toolbar-group">
+        <div class="brand">
+          <div class="brand-badge">PZ</div>
+          <span class="brand-title">PanelZoom</span>
+        </div>
+
+        <div class="dropdown">
+          <button id="btnOpenMenu" class="primary" title="Open comic files, folder, CBZ/ZIP, or URLs">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            Open
+          </button>
+          <div id="openMenu" class="dropdown-menu">
+            <button id="optOpenFiles">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+              Image files…
+            </button>
+            <button id="optOpenFolder">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              Folder of images…
+            </button>
+            <button id="optOpenCbz">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></svg>
+              CBZ / ZIP archive…
+            </button>
+            <div class="sep"></div>
+            <button id="optOpenUrls">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              Paste image URLs…
+            </button>
+            <div class="sep"></div>
+            <button id="optLoadDemo">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              Load demo comic
+            </button>
+          </div>
+        </div>
+
+        <span id="comicTitle" class="comic-title">Midnight Frequency #1 (Demo)</span>
+      </div>
+
+      <!-- Center Zoom Controls -->
+      <div class="toolbar-group">
+        <div class="segmented" title="Zoom mode (M to cycle)">
+          <button id="modePanel" class="active" data-zoom-mode="panel" title="Auto-detect &amp; frame comic panels (Guided View)">Panels</button>
+          <button id="modePage" data-zoom-mode="page" title="Zoom full page centered on click">Full Zoom</button>
+          <button id="modeLens" data-zoom-mode="lens" title="Floating magnifying lens">Lens</button>
+        </div>
+
+        <button id="btnGrid" class="hide-xs" title="Show detected panel grid overlay (G)">Grid</button>
+
+        <div id="zoomControlWrap" class="zoom-control" title="Magnification (or scroll wheel while zoomed)">
+          <span class="hide-sm">Zoom</span>
+          <input id="zoomRange" type="range" min="1.5" max="4.5" step="0.25" value="2.5" />
+          <span id="zoomVal" class="zoom-val">2.5×</span>
+        </div>
+      </div>
+
+      <!-- Right View Controls -->
+      <div class="toolbar-group">
+        <div class="segmented hide-xs" title="Page layout">
+          <button id="layoutSingle" class="active" title="Single page (1)">1P</button>
+          <button id="layoutDouble" title="Two-page spread (2)">2P</button>
+        </div>
+
+        <button id="btnCover" class="hide-xs" title="Display page 1 alone in spread mode" style="display:none;">
+          Cover
+        </button>
+
+        <button id="btnDirection" class="hide-xs" title="Toggle reading direction (LTR / RTL)">LTR</button>
+
+        <div class="segmented hide-xs" title="Fit mode">
+          <button id="fitHeight" class="active" title="Fit height">Fit H</button>
+          <button id="fitWidth" title="Fit width">Fit W</button>
+        </div>
+
+        <div class="divider hide-xs"></div>
+
+        <button id="btnShortcuts" class="icon-only" title="Keyboard shortcuts (?)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </button>
+
+        <button id="btnFullscreen" class="icon-only" title="Fullscreen (F)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Reader Stage -->
+    <main id="stage" class="stage">
+      <button id="navPrev" class="nav-arrow prev" title="Previous page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+
+      <div id="spreadWrapper" class="spread-wrapper">
+        <div id="spread" class="spread"></div>
+      </div>
+
+      <button id="navNext" class="nav-arrow next" title="Next page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </main>
+
+    <!-- Panel Hover & Spotlight Overlays -->
+    <div id="panelSpotlight" class="panel-spotlight"></div>
+    <div id="panelHoverBox" class="panel-hover-box"><span id="panelHoverTag" class="panel-hover-tag">1</span></div>
+
+    <!-- Loupe / Magnifier Lens -->
+    <div id="loupe" class="loupe">
+      <img id="loupeImg" alt="" draggable="false" />
+      <div id="loupeBadge" class="loupe-badge">2.5×</div>
+    </div>
+
+    <!-- Live Zoom Indicator -->
+    <div id="zoomHud" class="zoom-hud">2.5× · Move to pan · Scroll to adjust · Click to exit</div>
+
+    <!-- Subtle Hint -->
+    <div id="hintPill" class="hint-pill">
+      <span><strong>Click or tap</strong> any panel to zoom</span>
+      <span>•</span>
+      <span>Click again to unzoom</span>
+      <span>•</span>
+      <span>Drop images or <strong>.cbz</strong></span>
+    </div>
+
+    <!-- Thumbnail Strip -->
+    <aside id="thumbDrawer" class="thumb-drawer" aria-label="Page thumbnails"></aside>
+
+    <!-- Bottom Bar -->
+    <footer class="bottom-bar">
+      <button id="btnThumbs" class="icon-only" title="Toggle thumbnails (T)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      </button>
+
+      <button id="btnPrev" class="icon-only" title="Previous page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+
+      <div id="pageIndicator" class="page-indicator">1 <span>/ 4</span></div>
+
+      <div id="scrubberWrap" class="scrubber">
+        <input id="pageSlider" type="range" min="0" max="3" step="1" value="0" aria-label="Page scrubber" />
+      </div>
+
+      <button id="btnNext" class="icon-only" title="Next page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </footer>
+
+    <!-- Drag & Drop Overlay -->
+    <div id="dropOverlay" class="drop-overlay">
+      <h2>Drop your comic here</h2>
+      <p>Supports JPG, PNG, WebP, GIF, AVIF images or .cbz / .zip archives</p>
+    </div>
+
+    <!-- URL Loader Modal -->
+    <div id="urlModal" class="modal-backdrop">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="urlModalTitle">
+        <div class="modal-header">
+          <h3 id="urlModalTitle">Load pages from URLs</h3>
+          <button class="icon-only" data-close-modal="urlModal" aria-label="Close">✕</button>
+        </div>
+
+        <div class="tab-bar" role="tablist">
+          <button id="tabUrlRange" class="active" role="tab" aria-selected="true">URL Range</button>
+          <button id="tabUrlList" role="tab" aria-selected="false">Paste List</button>
+        </div>
+
+        <div id="paneUrlRange" style="display:flex; flex-direction:column; gap:12px;">
+          <p>Enter a numbered URL pattern for your images. Use <code>{num}</code> as the placeholder, or write an inline range like <code>{01..24}</code>.</p>
+          <div class="modal-field">
+            <label for="rangePattern">URL Pattern</label>
+            <input id="rangePattern" type="text" placeholder="https://example.com/my-images/page-{num}.jpg" />
+          </div>
+          <div class="modal-row">
+            <div class="modal-field">
+              <label for="rangeStart">From</label>
+              <input id="rangeStart" type="number" min="0" value="1" />
+            </div>
+            <div class="modal-field">
+              <label for="rangeEnd">To</label>
+              <input id="rangeEnd" type="number" min="0" value="10" />
+            </div>
+            <div class="modal-field">
+              <label for="rangePad">Zero-pad digits</label>
+              <input id="rangePad" type="number" min="0" max="6" value="2" />
+            </div>
+          </div>
+          <div id="rangePreview" class="range-preview">Preview will appear here once you enter a valid <code>http(s)://</code> pattern.</div>
+        </div>
+
+        <div id="paneUrlList" style="display:none; flex-direction:column; gap:10px;">
+          <p>Paste direct image URLs (one per line) or shorthand ranges like <code>https://example.com/my-images/{01..24}.jpg</code>.</p>
+          <textarea id="urlInput" placeholder="https://example.com/my-images/01.jpg&#10;https://example.com/my-images/{02..10}.jpg"></textarea>
+        </div>
+
+        <div class="modal-actions">
+          <button data-close-modal="urlModal">Cancel</button>
+          <button id="btnLoadUrls" class="primary">Load Pages</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Keyboard Shortcuts Modal -->
+    <div id="shortcutsModal" class="modal-backdrop">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
+        <div class="modal-header">
+          <h3 id="shortcutsTitle">Controls &amp; Shortcuts</h3>
+          <button class="icon-only" data-close-modal="shortcutsModal" aria-label="Close">✕</button>
+        </div>
+        <div class="kbd-grid">
+          <kbd>Click / Tap</kbd><span>Frame a comic panel (Panels mode) or toggle zoom</span>
+          <kbd>I / J / K / L</kbd><span>Move spatially between panels (Up / Left / Down / Right)</span>
+          <kbd>← / → / Space</kbd><span>Step panel-by-panel when framed, or flip pages</span>
+          <kbd>G</kbd><span>Show/hide detected panel grid numbers</span>
+          <kbd>M</kbd><span>Cycle Panels / Full Zoom / Lens modes</span>
+          <kbd>Scroll (zoomed)</kbd><span>Adjust zoom magnification on the fly (1.5× – 5×)</span>
+          <kbd>1 / 2</kbd><span>Single page / Two-page spread</span>
+          <kbd>Z</kbd><span>Cycle default zoom level (2× / 2.5× / 3× / 4×)</span>
+          <kbd>T</kbd><span>Toggle thumbnail strip</span>
+          <kbd>F</kbd><span>Toggle fullscreen</span>
+          <kbd>Home / End</kbd><span>Jump to first / last page</span>
+        </div>
+        <div class="modal-actions">
+          <button class="primary" data-close-modal="shortcutsModal">Got it</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hidden File Inputs -->
+    <input id="inputFiles" type="file" accept="image/*" multiple hidden />
+    <input id="inputFolder" type="file" webkitdirectory multiple hidden />
+    <input id="inputCbz" type="file" accept=".cbz,.zip,application/zip" hidden />
+
+    <!-- Toast -->
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* -------------------------------------------------------------
+         Original Built-in Demo Comic ("Midnight Frequency #1")
+         SVG data URLs — crisp at every zoom level!
+      ------------------------------------------------------------- */
+      function svgToDataUrl(svg) {
+        return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.trim());
+      }
+
+      const DEMO_PAGES = [
+        {
+          name: "01_cover.svg",
+          url: svgToDataUrl(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200">
+              <defs>
+                <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#0a0e1a"/>
+                  <stop offset="55%" stop-color="#192342"/>
+                  <stop offset="100%" stop-color="#3c1e3a"/>
+                </linearGradient>
+                <radialGradient id="moon" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#fff4d1"/>
+                  <stop offset="65%" stop-color="#f6c453"/>
+                  <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+                </radialGradient>
+                <pattern id="halftone" width="12" height="12" patternUnits="userSpaceOnUse">
+                  <circle cx="3" cy="3" r="1.4" fill="#000" fill-opacity="0.26"/>
+                  <circle cx="9" cy="9" r="1.4" fill="#000" fill-opacity="0.18"/>
+                </pattern>
+              </defs>
+              <rect width="800" height="1200" fill="url(#sky)"/>
+              <rect width="800" height="1200" fill="url(#halftone)"/>
+              <circle cx="585" cy="280" r="190" fill="url(#moon)" opacity="0.55"/>
+              <circle cx="585" cy="280" r="95" fill="#fef3c7"/>
+              <!-- Rain streaks -->
+              <g stroke="#93c5fd" stroke-opacity="0.22" stroke-width="1.5">
+                <line x1="80" y1="40" x2="20" y2="260"/><line x1="170" y1="120" x2="100" y2="390"/>
+                <line x1="290" y1="20" x2="220" y2="290"/><line x1="410" y1="180" x2="340" y2="480"/>
+                <line x1="520" y1="80" x2="460" y2="340"/><line x1="690" y1="40" x2="620" y2="310"/>
+                <line x1="740" y1="300" x2="660" y2="620"/><line x1="130" y1="510" x2="60" y2="790"/>
+                <line x1="360" y1="600" x2="280" y2="910"/><line x1="610" y1="530" x2="540" y2="820"/>
+              </g>
+              <!-- Skyline -->
+              <path d="M0 910 L0 640 L70 640 L70 540 L150 540 L150 690 L220 690 L220 480 L300 480 L300 620 L380 620 L380 510 L460 510 L460 660 L540 660 L540 430 L615 430 L615 610 L710 610 L710 530 L800 530 L800 910 Z" fill="#0d111d"/>
+              <!-- Lit windows -->
+              <g fill="#fbbf24" opacity="0.72">
+                <rect x="92" y="566" width="12" height="18"/><rect x="116" y="566" width="12" height="18"/>
+                <rect x="92" y="600" width="12" height="18"/><rect x="242" y="510" width="14" height="20"/>
+                <rect x="268" y="550" width="14" height="20"/><rect x="242" y="590" width="14" height="20"/>
+                <rect x="404" y="540" width="12" height="16"/><rect x="428" y="576" width="12" height="16"/>
+                <rect x="562" y="468" width="14" height="22"/><rect x="586" y="512" width="14" height="22"/>
+                <rect x="735" y="560" width="12" height="16"/>
+              </g>
+              <!-- Radio tower & signal rings -->
+              <g stroke="#f59e0b" stroke-opacity="0.65" fill="none" stroke-width="3">
+                <circle cx="578" cy="365" r="32"/><circle cx="578" cy="365" r="64" stroke-opacity="0.4"/>
+                <circle cx="578" cy="365" r="102" stroke-opacity="0.22"/>
+              </g>
+              <polygon points="578,365 560,432 596,432" fill="#05070c" stroke="#f59e0b" stroke-width="2"/>
+              <circle cx="578" cy="365" r="7" fill="#ef4444"/>
+              <!-- Rooftop silhouette -->
+              <path d="M0 950 L360 830 L800 940 L800 1200 L0 1200 Z" fill="#06070a"/>
+              <!-- Hero silhouette -->
+              <g transform="translate(340,660)">
+                <path d="M22,200 L-10,120 L25,75 L58,85 L95,120 L70,210 Z" fill="#030407"/>
+                <circle cx="42" cy="54" r="21" fill="#030407"/>
+                <path d="M24,42 L18,18 L34,36 L52,36 L68,18 L60,42 Z" fill="#030407"/>
+                <path d="M-12,122 Q-75,180 -105,280 L30,240 Z" fill="#0b1220"/>
+                <rect x="26" y="49" width="10" height="5" rx="2" fill="#fef3c7"/>
+                <rect x="46" y="49" width="10" height="5" rx="2" fill="#fef3c7"/>
+              </g>
+              <!-- Masthead -->
+              <rect x="44" y="44" width="712" height="196" rx="8" fill="#0b0c10" fill-opacity="0.72" stroke="#f59e0b" stroke-width="4"/>
+              <text x="400" y="132" text-anchor="middle" font-family="Impact, Arial Black, sans-serif" font-size="88" letter-spacing="4" fill="#f59e0b">MIDNIGHT</text>
+              <text x="400" y="205" text-anchor="middle" font-family="Impact, Arial Black, sans-serif" font-size="68" letter-spacing="10" fill="#f8fafc">FREQUENCY</text>
+              <rect x="48" y="264" width="150" height="38" rx="4" fill="#ef4444"/>
+              <text x="123" y="290" text-anchor="middle" font-family="Arial Black, sans-serif" font-size="20" fill="#fff">ISSUE #1</text>
+              <text x="400" y="1125" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="26" fill="#e5e7eb">“Every city hums a secret after 2:00 AM.”</text>
+              <text x="400" y="1162" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" letter-spacing="3" fill="#9ca3af">DEMO COMIC · CLICK &amp; HOLD ANYWHERE TO ZOOM</text>
+              <rect x="14" y="14" width="772" height="1172" fill="none" stroke="#f8fafc" stroke-width="6"/>
+            </svg>
+          `)
+        },
+        {
+          name: "02_page.svg",
+          url: svgToDataUrl(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200">
+              <rect width="800" height="1200" fill="#f4f1ea"/>
+              <!-- Panel 1: Top wide -->
+              <g>
+                <rect x="28" y="28" width="744" height="350" fill="#13192b" stroke="#111" stroke-width="6"/>
+                <circle cx="620" cy="140" r="65" fill="#fbbf24" opacity="0.25"/>
+                <line x1="28" y1="260" x2="772" y2="260" stroke="#2f3e66" stroke-width="4"/>
+                <rect x="90" y="170" width="90" height="140" fill="#0d111d"/>
+                <rect x="210" y="130" width="120" height="180" fill="#090c14"/>
+                <rect x="460" y="150" width="100" height="160" fill="#0d111d"/>
+                <rect x="590" y="110" width="130" height="200" fill="#070a10"/>
+                <!-- Caption box -->
+                <rect x="48" y="48" width="330" height="74" fill="#fde68a" stroke="#111" stroke-width="4"/>
+                <text x="64" y="79" font-family="Comic Sans MS, Trebuchet MS, sans-serif" font-weight="700" font-size="18" fill="#111">02:14 AM — SECTOR 4</text>
+                <text x="64" y="106" font-family="Comic Sans MS, Trebuchet MS, sans-serif" font-size="16" fill="#222">The shortwave scanner wouldn't stop.</text>
+                <!-- Speech bubble -->
+                <path d="M470,220 h260 a18,18 0 0 1 18,18 v54 a18,18 0 0 1 -18,18 h-120 l-26,34 l-6,-34 h-108 a18,18 0 0 1 -18,-18 v-54 a18,18 0 0 1 18,-18 z" fill="#fff" stroke="#111" stroke-width="4"/>
+                <text x="600" y="256" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-weight="700" font-size="17" fill="#111">CHANNEL 94.7 IS</text>
+                <text x="600" y="280" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-weight="700" font-size="17" fill="#111">BROADCASTING AGAIN.</text>
+              </g>
+              <!-- Panel 2: Middle Left -->
+              <g>
+                <rect x="28" y="400" width="360" height="360" fill="#1e293b" stroke="#111" stroke-width="6"/>
+                <!-- Oscilloscope -->
+                <rect x="58" y="470" width="300" height="170" rx="10" fill="#062825" stroke="#0f172a" stroke-width="8"/>
+                <g stroke="#10b981" stroke-opacity="0.2" stroke-width="1">
+                  <line x1="58" y1="512" x2="358" y2="512"/><line x1="58" y1="555" x2="358" y2="555"/>
+                  <line x1="58" y1="598" x2="358" y2="598"/><line x1="133" y1="470" x2="133" y2="640"/>
+                  <line x1="208" y1="470" x2="208" y2="640"/><line x1="283" y1="470" x2="283" y2="640"/>
+                </g>
+                <polyline points="58,555 100,555 120,515 140,595 162,485 186,620 208,505 232,585 256,535 280,555 358,555" fill="none" stroke="#34d399" stroke-width="5" stroke-linejoin="round"/>
+                <text x="72" y="494" font-family="monospace" font-size="13" fill="#6ee7b7">FREQ: 94.712 MHz</text>
+                <text x="72" y="624" font-family="monospace" font-size="12" fill="#a7f3d0">TINY HINT: 47.6062° N, 122.3321° W</text>
+                <rect x="44" y="684" width="328" height="58" fill="#fde68a" stroke="#111" stroke-width="3"/>
+                <text x="60" y="710" font-family="Trebuchet MS, sans-serif" font-weight="700" font-size="14" fill="#111">Try holding your mouse button on</text>
+                <text x="60" y="730" font-family="Trebuchet MS, sans-serif" font-weight="700" font-size="14" fill="#111">the coordinates inside the monitor!</text>
+              </g>
+              <!-- Panel 3: Middle Right -->
+              <g>
+                <rect x="412" y="400" width="360" height="360" fill="#3b1d2e" stroke="#111" stroke-width="6"/>
+                <!-- Dramatic sound effect -->
+                <polygon points="440,500 500,455 560,485 620,440 695,480 745,450 725,525 755,580 680,585 630,635 565,585 495,620 465,565 425,540" fill="#f59e0b" stroke="#111" stroke-width="5"/>
+                <text x="590" y="555" text-anchor="middle" font-family="Impact, Arial Black, sans-serif" font-size="56" transform="rotate(-7 590 555)" fill="#111">BZZZT!</text>
+                <path d="M448,660 h288 a14,14 0 0 1 14,14 v48 a14,14 0 0 1 -14,14 h-288 a14,14 0 0 1 -14,-14 v-48 a14,14 0 0 1 14,-14 z" fill="#fff" stroke="#111" stroke-width="4"/>
+                <text x="592" y="692" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-weight="700" font-size="16" fill="#111">That's not weather telemetry.</text>
+                <text x="592" y="716" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-weight="700" font-size="16" fill="#111">It's a countdown clock.</text>
+              </g>
+              <!-- Panel 4: Bottom wide -->
+              <g>
+                <rect x="28" y="782" width="744" height="390" fill="#0f172a" stroke="#111" stroke-width="6"/>
+                <!-- Harbor lights -->
+                <line x1="28" y1="1020" x2="772" y2="1020" stroke="#38bdf8" stroke-width="3" stroke-opacity="0.6"/>
+                <g fill="#fbbf24" opacity="0.55">
+                  <rect x="110" y="1024" width="40" height="6"/><rect x="260" y="1034" width="60" height="5"/>
+                  <rect x="440" y="1028" width="48" height="6"/><rect x="610" y="1036" width="70" height="5"/>
+                </g>
+                <!-- Pier silhouette -->
+                <path d="M120,1020 L120,930 L320,930 L320,1020 M160,930 L160,860 L210,860 L210,930" fill="#05070c" stroke="#1e293b" stroke-width="3"/>
+                <circle cx="185" cy="878" r="9" fill="#fef08a"/>
+                <!-- Magnified clue note -->
+                <g transform="translate(500,825) rotate(3)">
+                  <rect width="230" height="120" fill="#fef9c3" stroke="#111" stroke-width="4"/>
+                  <text x="16" y="30" font-family="Courier New, monospace" font-weight="700" font-size="15" fill="#111">CASE NOTE #09</text>
+                  <line x1="16" y1="40" x2="210" y2="40" stroke="#9ca3af" stroke-width="2"/>
+                  <text x="16" y="64" font-family="Courier New, monospace" font-size="12" fill="#111">Meet at Pier 9 at 03:00.</text>
+                  <text x="16" y="84" font-family="Courier New, monospace" font-size="12" fill="#111">Bring the brass key.</text>
+                  <text x="16" y="104" font-family="Courier New, monospace" font-size="11" fill="#b91c1c">— M.</text>
+                </g>
+                <rect x="48" y="1086" width="470" height="62" fill="#fde68a" stroke="#111" stroke-width="4"/>
+                <text x="66" y="1123" font-family="Trebuchet MS, sans-serif" font-weight="700" font-size="18" fill="#111">Forty-six minutes before the lights go out.</text>
+                <text x="748" y="1156" text-anchor="end" font-family="Arial, sans-serif" font-weight="700" font-size="14" fill="#94a3b8">2</text>
+              </g>
+            </svg>
+          `)
+        },
+        {
+          name: "03_page.svg",
+          url: svgToDataUrl(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200">
+              <rect width="800" height="1200" fill="#f4f1ea"/>
+              <!-- Top split -->
+              <rect x="28" y="28" width="470" height="440" fill="#101826" stroke="#111" stroke-width="6"/>
+              <path d="M28,380 Q260,290 498,370 L498,468 L28,468 Z" fill="#070a10"/>
+              <circle cx="380" cy="180" r="88" fill="#f59e0b" opacity="0.2"/>
+              <circle cx="380" cy="180" r="46" fill="#fef3c7"/>
+              <rect x="52" y="50" width="290" height="64" fill="#fff" stroke="#111" stroke-width="4" rx="14"/>
+              <text x="197" y="88" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-weight="700" font-size="17" fill="#111">Anyone else hear that hum?</text>
+
+              <rect x="520" y="28" width="252" height="440" fill="#1e293b" stroke="#111" stroke-width="6"/>
+              <!-- Street lamp -->
+              <rect x="640" y="110" width="12" height="358" fill="#05070c"/>
+              <polygon points="646,120 530,468 762,468" fill="#fde68a" opacity="0.16"/>
+              <circle cx="646" cy="118" r="18" fill="#fef08a"/>
+              <text x="646" y="340" text-anchor="middle" font-family="Impact, sans-serif" font-size="40" fill="#f59e0b" stroke="#111" stroke-width="2">CLICK.</text>
+
+              <!-- Center dramatic splash -->
+              <rect x="28" y="490" width="744" height="390" fill="#1d1b38" stroke="#111" stroke-width="6"/>
+              <g stroke="#818cf8" stroke-opacity="0.35" stroke-width="3">
+                <line x1="400" y1="685" x2="28" y2="510"/><line x1="400" y1="685" x2="220" y2="490"/>
+                <line x1="400" y1="685" x2="560" y2="490"/><line x1="400" y1="685" x2="772" y2="530"/>
+                <line x1="400" y1="685" x2="772" y2="790"/><line x1="400" y1="685" x2="560" y2="880"/>
+                <line x1="400" y1="685" x2="180" y2="880"/><line x1="400" y1="685" x2="28" y2="760"/>
+              </g>
+              <circle cx="400" cy="685" r="95" fill="#0f172a" stroke="#f59e0b" stroke-width="6"/>
+              <circle cx="400" cy="685" r="64" fill="none" stroke="#38bdf8" stroke-width="4" stroke-dasharray="14 8"/>
+              <text x="400" y="696" text-anchor="middle" font-family="Courier New, monospace" font-weight="700" font-size="30" fill="#fef3c7">00:05</text>
+              <text x="400" y="728" text-anchor="middle" font-family="Courier New, monospace" font-size="11" fill="#93c5fd">OVERRIDE ARMED</text>
+
+              <!-- Bottom row -->
+              <rect x="28" y="902" width="360" height="270" fill="#0b1120" stroke="#111" stroke-width="6"/>
+              <rect x="52" y="926" width="312" height="72" fill="#fde68a" stroke="#111" stroke-width="4"/>
+              <text x="68" y="958" font-family="Trebuchet MS, sans-serif" font-weight="700" font-size="16" fill="#111">Tip: Use the scroll wheel while</text>
+              <text x="68" y="982" font-family="Trebuchet MS, sans-serif" font-weight="700" font-size="16" fill="#111">holding down to dial in zoom.</text>
+
+              <rect x="412" y="902" width="360" height="270" fill="#31102a" stroke="#111" stroke-width="6"/>
+              <text x="592" y="1038" text-anchor="middle" font-family="Impact, Arial Black, sans-serif" font-size="72" fill="#f8fafc" stroke="#111" stroke-width="3">KA-CHAK!</text>
+              <text x="748" y="1152" text-anchor="end" font-family="Arial, sans-serif" font-weight="700" font-size="14" fill="#e5e7eb">3</text>
+            </svg>
+          `)
+        },
+        {
+          name: "04_page.svg",
+          url: svgToDataUrl(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200">
+              <defs>
+                <linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#111827"/>
+                  <stop offset="50%" stop-color="#4c1d4b"/>
+                  <stop offset="100%" stop-color="#f59e0b"/>
+                </linearGradient>
+              </defs>
+              <rect width="800" height="1200" fill="#f4f1ea"/>
+              <rect x="28" y="28" width="744" height="760" fill="url(#dawn)" stroke="#111" stroke-width="6"/>
+              <circle cx="400" cy="640" r="145" fill="#fef3c7" opacity="0.9"/>
+              <path d="M28,788 L28,600 L140,600 L140,510 L240,510 L240,640 L340,640 L340,550 L450,550 L450,620 L560,620 L560,480 L660,480 L660,610 L772,610 L772,788 Z" fill="#0c0d14"/>
+              <rect x="64" y="64" width="380" height="90" fill="#fde68a" stroke="#111" stroke-width="4"/>
+              <text x="84" y="102" font-family="Trebuchet MS, sans-serif" font-weight="700" font-size="19" fill="#111">03:00 AM — SIGNAL CLEARED</text>
+              <text x="84" y="132" font-family="Trebuchet MS, sans-serif" font-size="16" fill="#222">Whatever was out there stopped listening.</text>
+
+              <rect x="28" y="810" width="744" height="362" fill="#0b0c10" stroke="#111" stroke-width="6"/>
+              <text x="400" y="950" text-anchor="middle" font-family="Impact, Arial Black, sans-serif" font-size="78" letter-spacing="4" fill="#f59e0b">TO BE CONTINUED…</text>
+              <text x="400" y="1020" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-size="22" fill="#e5e7eb">Drop your own JPG / PNG / WebP images or a .CBZ archive</text>
+              <text x="400" y="1058" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-size="18" fill="#9ca3af">Use the Open button in the top-left to load a folder or paste image URLs.</text>
+              <text x="748" y="1148" text-anchor="end" font-family="Arial, sans-serif" font-weight="700" font-size="14" fill="#9ca3af">4</text>
+            </svg>
+          `)
+        }
+      ];
+
+      /* -------------------------------------------------------------
+         State & Persisted Preferences
+      ------------------------------------------------------------- */
+      const PREF_KEY = "panelzoom_prefs_v2";
+      const defaultPrefs = {
+        zoomScale: 2.5,
+        zoomMode: "panel", // "panel" | "page" | "lens"
+        showGrid: false,
+        doublePage: false,
+        coverAlone: true,
+        rtl: false,
+        fit: "height" // "height" | "width"
+      };
+
+      const prefs = { ...defaultPrefs, ...loadPrefs() };
+      const state = {
+        title: "Midnight Frequency #1 (Demo)",
+        pages: DEMO_PAGES.map(p => ({ ...p, isObjectUrl: false })),
+        index: 0,
+        zipEntries: null,
+        isZooming: false,
+        activePanelIdx: -1,
+        pendingPanelOnRender: null, // null | "first" | "last"
+        detectedPanels: [], // [{ pageIdx, imgEl, rect: {x,y,w,h} }] in reading order
+        hintDismissed: false,
+        thumbsOpen: false,
+        activePointerId: null,
+        zoomTimer: null
+      };
+
+      const el = {
+        stage: document.getElementById("stage"),
+        spreadWrapper: document.getElementById("spreadWrapper"),
+        spread: document.getElementById("spread"),
+        panelSpotlight: document.getElementById("panelSpotlight"),
+        panelHoverBox: document.getElementById("panelHoverBox"),
+        panelHoverTag: document.getElementById("panelHoverTag"),
+        loupe: document.getElementById("loupe"),
+        loupeImg: document.getElementById("loupeImg"),
+        loupeBadge: document.getElementById("loupeBadge"),
+        zoomHud: document.getElementById("zoomHud"),
+        hintPill: document.getElementById("hintPill"),
+        comicTitle: document.getElementById("comicTitle"),
+        pageIndicator: document.getElementById("pageIndicator"),
+        pageSlider: document.getElementById("pageSlider"),
+        scrubberWrap: document.getElementById("scrubberWrap"),
+        thumbDrawer: document.getElementById("thumbDrawer"),
+        btnThumbs: document.getElementById("btnThumbs"),
+        btnPrev: document.getElementById("btnPrev"),
+        btnNext: document.getElementById("btnNext"),
+        navPrev: document.getElementById("navPrev"),
+        navNext: document.getElementById("navNext"),
+        btnOpenMenu: document.getElementById("btnOpenMenu"),
+        openMenu: document.getElementById("openMenu"),
+        modePanel: document.getElementById("modePanel"),
+        modePage: document.getElementById("modePage"),
+        modeLens: document.getElementById("modeLens"),
+        btnGrid: document.getElementById("btnGrid"),
+        zoomControlWrap: document.getElementById("zoomControlWrap"),
+        zoomRange: document.getElementById("zoomRange"),
+        zoomVal: document.getElementById("zoomVal"),
+        layoutSingle: document.getElementById("layoutSingle"),
+        layoutDouble: document.getElementById("layoutDouble"),
+        btnCover: document.getElementById("btnCover"),
+        btnDirection: document.getElementById("btnDirection"),
+        fitHeight: document.getElementById("fitHeight"),
+        fitWidth: document.getElementById("fitWidth"),
+        btnShortcuts: document.getElementById("btnShortcuts"),
+        btnFullscreen: document.getElementById("btnFullscreen"),
+        dropOverlay: document.getElementById("dropOverlay"),
+        urlModal: document.getElementById("urlModal"),
+        urlInput: document.getElementById("urlInput"),
+        btnLoadUrls: document.getElementById("btnLoadUrls"),
+        shortcutsModal: document.getElementById("shortcutsModal"),
+        inputFiles: document.getElementById("inputFiles"),
+        inputFolder: document.getElementById("inputFolder"),
+        inputCbz: document.getElementById("inputCbz"),
+        toast: document.getElementById("toast")
+      };
+
+      function loadPrefs() {
+        try {
+          return JSON.parse(localStorage.getItem(PREF_KEY)) || {};
+        } catch {
+          return {};
+        }
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+        } catch {}
+      }
+
+      let toastTimer = null;
+      function showToast(msg, isError = false) {
+        el.toast.textContent = msg;
+        el.toast.classList.toggle("error", isError);
+        el.toast.classList.add("visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.remove("visible"), 2800);
+      }
+
+      /* -------------------------------------------------------------
+         Spread / Page Index Logic
+      ------------------------------------------------------------- */
+      function getVisibleIndices(index = state.index) {
+        const total = state.pages.length;
+        if (total === 0) return [];
+        const safe = Math.max(0, Math.min(total - 1, index));
+        if (!prefs.doublePage || total === 1) return [safe];
+        if (prefs.coverAlone && safe === 0) return [0];
+
+        let start = safe;
+        if (prefs.coverAlone) {
+          start = safe % 2 === 1 ? safe : safe - 1;
+        } else {
+          start = safe % 2 === 0 ? safe : safe - 1;
+        }
+        start = Math.max(0, start);
+        const list = [start];
+        if (start + 1 < total) list.push(start + 1);
+        return list;
+      }
+
+      function stepPage(delta) {
+        const total = state.pages.length;
+        if (total === 0) return;
+        const visible = getVisibleIndices(state.index);
+        let next;
+        if (delta > 0) {
+          next = visible[visible.length - 1] + 1;
+        } else {
+          const first = visible[0];
+          if (first <= 0) return;
+          const prevSpread = getVisibleIndices(first - 1);
+          next = prevSpread[0];
+        }
+        if (next >= 0 && next < total && next !== state.index) {
+          state.index = next;
+          renderPage(delta > 0 ? 1 : -1);
+        }
+      }
+
+      function goToPage(idx) {
+        const total = state.pages.length;
+        if (total === 0) return;
+        const clamped = Math.max(0, Math.min(total - 1, idx));
+        const visible = getVisibleIndices(clamped);
+        const dir = visible[0] === state.index ? 0 : (visible[0] > state.index ? 1 : -1);
+        state.index = visible[0];
+        renderPage(dir);
+      }
+
+      /* -------------------------------------------------------------
+         Rendering
+      ------------------------------------------------------------- */
+      function syncToolbar() {
+        el.modePanel.classList.toggle("active", prefs.zoomMode === "panel");
+        el.modePage.classList.toggle("active", prefs.zoomMode === "page");
+        el.modeLens.classList.toggle("active", prefs.zoomMode === "lens");
+        el.btnGrid.style.display = prefs.zoomMode === "panel" ? "inline-flex" : "none";
+        el.btnGrid.classList.toggle("active", prefs.showGrid);
+        el.zoomControlWrap.style.opacity = prefs.zoomMode === "panel" ? "0.45" : "1";
+        el.zoomRange.value = String(prefs.zoomScale);
+        el.zoomVal.textContent = formatZoom(prefs.zoomScale);
+        el.layoutSingle.classList.toggle("active", !prefs.doublePage);
+        el.layoutDouble.classList.toggle("active", prefs.doublePage);
+        el.btnCover.style.display = prefs.doublePage ? "inline-flex" : "none";
+        el.btnCover.classList.toggle("active", prefs.coverAlone);
+        el.btnDirection.textContent = prefs.rtl ? "RTL" : "LTR";
+        el.btnDirection.classList.toggle("active", prefs.rtl);
+        el.fitHeight.classList.toggle("active", prefs.fit === "height");
+        el.fitWidth.classList.toggle("active", prefs.fit === "width");
+        el.stage.classList.toggle("fit-width", prefs.fit === "width");
+        el.stage.classList.toggle("panel-mode", prefs.zoomMode === "panel");
+        el.stage.classList.toggle("lens-mode", prefs.zoomMode === "lens");
+        el.scrubberWrap.classList.toggle("rtl", prefs.rtl);
+        el.spread.classList.toggle("rtl", prefs.rtl);
+        el.comicTitle.textContent = state.title;
+        renderGridOverlay();
+      }
+
+      function formatZoom(val) {
+        const rounded = Math.round(val * 100) / 100;
+        return (Number.isInteger(rounded) ? rounded.toFixed(1) : rounded) + "×";
+      }
+
+      let activeGhost = null;
+      let activeSpreadAnim = null;
+
+      function clearPageTransition() {
+        if (activeGhost) {
+          activeGhost.remove();
+          activeGhost = null;
+        }
+        if (activeSpreadAnim) {
+          activeSpreadAnim.cancel();
+          activeSpreadAnim = null;
+        }
+      }
+
+      function syncNavButtons() {
+        const total = state.pages.length;
+        const visible = getVisibleIndices(state.index);
+        const hasPrevPanel = state.isZooming && state.activePanelIdx > 0;
+        const hasNextPanel = state.isZooming && state.activePanelIdx >= 0 && state.activePanelIdx < state.detectedPanels.length - 1;
+        const atStart = (visible[0] ?? 0) === 0 && !hasPrevPanel;
+        const atEnd = (visible[visible.length - 1] ?? 0) >= total - 1 && !hasNextPanel;
+        el.btnPrev.disabled = atStart;
+        el.btnNext.disabled = atEnd;
+        el.navPrev.disabled = prefs.rtl ? atEnd : atStart;
+        el.navNext.disabled = prefs.rtl ? atStart : atEnd;
+      }
+
+      function renderPage(direction = 0) {
+        // Instantly reset zoom state when flipping pages
+        resetZoomImmediate();
+        clearPageTransition();
+
+        const total = state.pages.length;
+        const visible = getVisibleIndices(state.index);
+        state.index = visible[0] ?? 0;
+
+        // Cross-fade + subtle directional slide from previous spread
+        const shouldAnimate = direction !== 0 && el.spread.children.length > 0 &&
+          !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const visualDir = prefs.rtl ? -direction : direction;
+
+        if (shouldAnimate) {
+          const rect = el.spread.getBoundingClientRect();
+          const ghost = el.spread.cloneNode(true);
+          ghost.removeAttribute("id");
+          ghost.classList.add("spread-ghost");
+          ghost.style.left = `${rect.left}px`;
+          ghost.style.top = `${rect.top}px`;
+          ghost.style.width = `${rect.width}px`;
+          ghost.style.height = `${rect.height}px`;
+          document.body.appendChild(ghost);
+          activeGhost = ghost;
+
+          const outAnim = ghost.animate(
+            [
+              { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+              { opacity: 0, transform: `translate3d(${-visualDir * 36}px, 0, 0) scale(0.985)` }
+            ],
+            { duration: 240, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "forwards" }
+          );
+          outAnim.onfinish = () => {
+            if (activeGhost === ghost) {
+              ghost.remove();
+              activeGhost = null;
+            }
+          };
+        }
+
+        el.spread.innerHTML = "";
+        el.spread.classList.toggle("double", visible.length === 2);
+        state.detectedPanels = [];
+        state.activePanelIdx = -1;
+        hidePanelHover();
+
+        const loadedImgs = [];
+        for (const pageIdx of visible) {
+          const page = state.pages[pageIdx];
+          const slot = document.createElement("div");
+          slot.className = "page-slot";
+
+          const img = document.createElement("img");
+          img.src = page.url;
+          img.alt = page.name || `Page ${pageIdx + 1}`;
+          img.draggable = false;
+          img.dataset.pageIndex = String(pageIdx);
+          slot.appendChild(img);
+          el.spread.appendChild(slot);
+          loadedImgs.push(img);
+        }
+
+        // Auto-detect panel grid for visible pages once decoded
+        const renderToken = state.index + "|" + visible.join(",");
+        el.spread.dataset.renderToken = renderToken;
+        Promise.all(loadedImgs.map(img => img.complete && img.naturalWidth > 0
+          ? Promise.resolve()
+          : new Promise(res => { img.addEventListener("load", res, { once: true }); img.addEventListener("error", res, { once: true }); })
+        )).then(() => {
+          if (el.spread.dataset.renderToken !== renderToken) return;
+          refreshDetectedPanels();
+          if (state.pendingPanelOnRender && prefs.zoomMode === "panel") {
+            const target = state.pendingPanelOnRender;
+            state.pendingPanelOnRender = null;
+            if (state.detectedPanels.length > 0) {
+              const idx = target === "last" ? state.detectedPanels.length - 1 : 0;
+              focusPanel(idx);
+            }
+          }
+        });
+
+        if (shouldAnimate) {
+          activeSpreadAnim = el.spread.animate(
+            [
+              { opacity: 0, transform: `translate3d(${visualDir * 36}px, 0, 0) scale(0.985)` },
+              { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }
+            ],
+            { duration: 280, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+          );
+          activeSpreadAnim.onfinish = () => { activeSpreadAnim = null; };
+        }
+
+        // Scroll stage back to top in fit-width mode
+        if (prefs.fit === "width") {
+          el.stage.scrollTop = 0;
+        }
+
+        // Update indicator & scrubber
+        if (visible.length === 2) {
+          el.pageIndicator.innerHTML = `${visible[0] + 1}–${visible[1] + 1} <span>/ ${total}</span>`;
+        } else {
+          el.pageIndicator.innerHTML = `${(visible[0] ?? 0) + 1} <span>/ ${total}</span>`;
+        }
+        el.pageSlider.max = String(Math.max(0, total - 1));
+        el.pageSlider.value = String(state.index);
+
+        // Prev / Next arrow states (respect RTL & active panel stepping)
+        syncNavButtons();
+
+        // Highlight active thumbnails
+        const thumbs = el.thumbDrawer.querySelectorAll(".thumb-item");
+        thumbs.forEach(node => {
+          const i = Number(node.dataset.index);
+          node.classList.toggle("active", visible.includes(i));
+        });
+        const activeThumb = el.thumbDrawer.querySelector(".thumb-item.active");
+        if (activeThumb && state.thumbsOpen) {
+          activeThumb.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        }
+
+        // Preload adjacent pages
+        for (const offset of [visible[visible.length - 1] + 1, visible[visible.length - 1] + 2, visible[0] - 1]) {
+          if (offset >= 0 && offset < total) {
+            const preload = new Image();
+            preload.src = state.pages[offset].url;
+          }
+        }
+      }
+
+      function renderThumbnails() {
+        el.thumbDrawer.innerHTML = "";
+        state.pages.forEach((page, idx) => {
+          const item = document.createElement("div");
+          item.className = "thumb-item";
+          item.dataset.index = String(idx);
+          if (getVisibleIndices(state.index).includes(idx)) item.classList.add("active");
+
+          const img = document.createElement("img");
+          img.src = page.url;
+          img.loading = "lazy";
+          img.alt = `Page ${idx + 1}`;
+          img.draggable = false;
+
+          const label = document.createElement("span");
+          label.className = "thumb-label";
+          label.textContent = String(idx + 1);
+
+          item.appendChild(img);
+          item.appendChild(label);
+          item.addEventListener("click", () => goToPage(idx));
+          el.thumbDrawer.appendChild(item);
+        });
+      }
+
+      /* -------------------------------------------------------------
+         Silky Frame-Rate-Independent Zoom Engine (rAF damped interpolation)
+         Supports:
+           - Full-Page Zoom: smoothly glides in/out & pans with zero jitter
+           - Loupe / Lens: GPU-composited floating magnifier with finger offset
+           - Wheel while holding: smoothly eases magnification changes
+           - Mid-exit re-entry: catches current in-flight transform cleanly
+      ------------------------------------------------------------- */
+      let zoomBaseRect = null;
+      let activeLensTarget = null;
+      let activePointerType = "mouse";
+      let lastPointerX = 0;
+      let lastPointerY = 0;
+      let animRafId = null;
+      let animLastTime = 0;
+
+      const pageMotion = {
+        curX: 0, curY: 0, curS: 1,
+        tgtX: 0, tgtY: 0, tgtS: 1
+      };
+
+      const lensMotion = {
+        curX: 0, curY: 0, curPop: 0.88, curOp: 0,
+        tgtX: 0, tgtY: 0, tgtPop: 0.88, tgtOp: 0,
+        curImgX: 0, curImgY: 0, curImgS: 1,
+        tgtImgX: 0, tgtImgY: 0, tgtImgS: 1
+      };
+
+      const spotlightMotion = {
+        curOp: 0, tgtOp: 0,
+        panelRel: null // { rx, ry, rw, rh } relative to zoomBaseRect
+      };
+
+      /* -------------------------------------------------------------
+         Automatic Comic Grid / Panel Detector (Recursive XY-Cut)
+         Works on white, cream, dark/noir, or colored gutters.
+         Gracefully returns [] on cross-origin tainted images.
+      ------------------------------------------------------------- */
+      const panelCache = new Map();
+
+      function detectPanelsForImage(img) {
+        const key = img.src;
+        if (panelCache.has(key)) return panelCache.get(key);
+
+        const natW = img.naturalWidth;
+        const natH = img.naturalHeight;
+        if (!natW || !natH) return [];
+
+        const maxDim = 420;
+        const scale = Math.min(1, maxDim / Math.max(natW, natH));
+        const W = Math.max(24, Math.round(natW * scale));
+        const H = Math.max(24, Math.round(natH * scale));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return [];
+
+        let data;
+        try {
+          ctx.drawImage(img, 0, 0, W, H);
+          data = ctx.getImageData(0, 0, W, H).data;
+        } catch {
+          // Cross-origin tainted canvas: gracefully fall back to manual zoom
+          panelCache.set(key, []);
+          return [];
+        }
+
+        // Estimate dominant gutter RGB from outer 3% border strips
+        const buckets = new Map();
+        const marginX = Math.max(2, Math.round(W * 0.03));
+        const marginY = Math.max(2, Math.round(H * 0.03));
+        const samplePixel = (x, y) => {
+          const i = (y * W + x) * 4;
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          const br = r >> 4, bg = g >> 4, bb = b >> 4;
+          const k = (br << 8) | (bg << 4) | bb;
+          const entry = buckets.get(k);
+          if (entry) {
+            entry.count++; entry.r += r; entry.g += g; entry.b += b;
+          } else {
+            buckets.set(k, { count: 1, r, g, b });
+          }
+        };
+
+        for (let y = 0; y < H; y += 2) {
+          for (let x = 0; x < marginX; x += 2) samplePixel(x, y);
+          for (let x = W - marginX; x < W; x += 2) samplePixel(x, y);
+        }
+        for (let x = 0; x < W; x += 2) {
+          for (let y = 0; y < marginY; y += 2) samplePixel(x, y);
+          for (let y = H - marginY; y < H; y += 2) samplePixel(x, y);
+        }
+
+        let best = { count: 1, r: 255, g: 255, b: 255 };
+        for (const entry of buckets.values()) {
+          if (entry.count > best.count) best = entry;
+        }
+        const gr = best.r / best.count;
+        const gg = best.g / best.count;
+        const gb = best.b / best.count;
+
+        // Build binary gutter mask (tolerant of paper texture / JPEG noise)
+        const tol = 46;
+        const isGutter = new Uint8Array(W * H);
+        for (let p = 0; p < W * H; p++) {
+          const i = p * 4;
+          const dist = Math.abs(data[i] - gr) + Math.abs(data[i + 1] - gg) + Math.abs(data[i + 2] - gb);
+          isGutter[p] = dist <= tol ? 1 : 0;
+        }
+
+        function trimInkBox(r) {
+          let x0 = r.x0, y0 = r.y0, x1 = r.x1, y1 = r.y1;
+          const minContentFrac = 0.03;
+
+          const rowHasInk = (y) => {
+            let ink = 0;
+            const len = x1 - x0;
+            for (let x = x0; x < x1; x++) if (!isGutter[y * W + x]) ink++;
+            return ink / Math.max(1, len) >= minContentFrac;
+          };
+          const colHasInk = (x) => {
+            let ink = 0;
+            const len = y1 - y0;
+            for (let y = y0; y < y1; y++) if (!isGutter[y * W + x]) ink++;
+            return ink / Math.max(1, len) >= minContentFrac;
+          };
+
+          while (y0 < y1 - 4 && !rowHasInk(y0)) y0++;
+          while (y1 > y0 + 4 && !rowHasInk(y1 - 1)) y1--;
+          while (x0 < x1 - 4 && !colHasInk(x0)) x0++;
+          while (x1 > x0 + 4 && !colHasInk(x1 - 1)) x1--;
+          return { x0, y0, x1, y1 };
+        }
+
+        function findCuts(r, axis) {
+          const isHoriz = axis === "h";
+          const start = isHoriz ? r.y0 : r.x0;
+          const end = isHoriz ? r.y1 : r.x1;
+          const crossStart = isHoriz ? r.x0 : r.y0;
+          const crossEnd = isHoriz ? r.x1 : r.y1;
+          const crossLen = Math.max(1, crossEnd - crossStart);
+          const minGap = Math.max(3, Math.round((isHoriz ? H : W) * 0.011));
+          const minBand = Math.max(14, Math.round((isHoriz ? H : W) * 0.07));
+          const gutterFracReq = 0.955;
+
+          const gaps = [];
+          let inGap = false;
+          let gStart = 0;
+
+          for (let pos = start; pos < end; pos++) {
+            let gCount = 0;
+            if (isHoriz) {
+              const rowOff = pos * W;
+              for (let c = crossStart; c < crossEnd; c++) gCount += isGutter[rowOff + c];
+            } else {
+              for (let c = crossStart; c < crossEnd; c++) gCount += isGutter[c * W + pos];
+            }
+            const isG = gCount / crossLen >= gutterFracReq;
+            if (isG && !inGap) {
+              inGap = true;
+              gStart = pos;
+            } else if (!isG && inGap) {
+              inGap = false;
+              if (pos - gStart >= minGap && gStart - start >= minBand && end - pos >= minBand) {
+                gaps.push([gStart, pos]);
+              }
+            }
+          }
+
+          if (!gaps.length) return [];
+          const segments = [];
+          let cur = start;
+          for (const [gs, ge] of gaps) {
+            if (gs - cur >= minBand) {
+              segments.push(isHoriz
+                ? { x0: r.x0, y0: cur, x1: r.x1, y1: gs }
+                : { x0: cur, y0: r.y0, x1: gs, y1: r.y1 });
+            }
+            cur = ge;
+          }
+          if (end - cur >= minBand) {
+            segments.push(isHoriz
+              ? { x0: r.x0, y0: cur, x1: r.x1, y1: end }
+              : { x0: cur, y0: r.y0, x1: end, y1: r.y1 });
+          }
+          return segments.length >= 2 ? segments : [];
+        }
+
+        function splitRecursive(rawRect, depth) {
+          const rect = trimInkBox(rawRect);
+          if (depth >= 4) return [rect];
+
+          const hCuts = findCuts(rect, "h");
+          const vCuts = findCuts(rect, "v");
+
+          // Prefer horizontal rows first (matches classic comic reading flow),
+          // unless only vertical cuts exist (e.g., two side-by-side column stacks).
+          let parts = hCuts.length >= 2 ? hCuts : vCuts;
+          if (!parts.length) return [rect];
+
+          const out = [];
+          for (const part of parts) {
+            out.push(...splitRecursive(part, depth + 1));
+          }
+          return out;
+        }
+
+        const root = trimInkBox({ x0: 0, y0: 0, x1: W, y1: H });
+        const rawPanels = splitRecursive(root, 0);
+        const pageArea = W * H;
+
+        const filtered = rawPanels
+          .map(p => ({
+            x: p.x0 / W,
+            y: p.y0 / H,
+            w: (p.x1 - p.x0) / W,
+            h: (p.y1 - p.y0) / H
+          }))
+          .filter(p => p.w >= 0.1 && p.h >= 0.08 && p.w * p.h >= 0.025 && (p.w * p.h * pageArea) > 100);
+
+        // Sort in reading order (grouped rows top-to-bottom, then left/right)
+        filtered.sort((a, b) => {
+          const ay = a.y + a.h * 0.5;
+          const by = b.y + b.h * 0.5;
+          if (Math.abs(ay - by) > Math.min(a.h, b.h) * 0.45) return ay - by;
+          return prefs.rtl ? (b.x - a.x) : (a.x - b.x);
+        });
+
+        panelCache.set(key, filtered);
+        return filtered;
+      }
+
+      function refreshDetectedPanels() {
+        const slots = Array.from(el.spread.querySelectorAll(".page-slot"));
+        // Sort spread pages in reading order for 2-page spreads
+        const orderedSlots = prefs.rtl ? [...slots].reverse() : slots;
+        const list = [];
+
+        for (const slot of orderedSlots) {
+          const img = slot.querySelector("img");
+          if (!img || !img.complete || !img.naturalWidth) continue;
+          const rects = detectPanelsForImage(img);
+          // Re-sort respecting current RTL preference
+          const sorted = [...rects].sort((a, b) => {
+            const ay = a.y + a.h * 0.5;
+            const by = b.y + b.h * 0.5;
+            if (Math.abs(ay - by) > Math.min(a.h, b.h) * 0.45) return ay - by;
+            return prefs.rtl ? (b.x - a.x) : (a.x - b.x);
+          });
+          const pageIdx = Number(img.dataset.pageIndex || 0);
+          for (const rect of sorted) {
+            list.push({ pageIdx, imgEl: img, rect });
+          }
+        }
+
+        state.detectedPanels = list;
+        renderGridOverlay();
+      }
+
+      function renderGridOverlay() {
+        el.spread.querySelectorAll(".panel-grid-overlay").forEach(n => n.remove());
+        if (prefs.zoomMode !== "panel" || !prefs.showGrid) return;
+        if (!state.detectedPanels.length) return;
+
+        const byImg = new Map();
+        state.detectedPanels.forEach((p, idx) => {
+          if (!byImg.has(p.imgEl)) byImg.set(p.imgEl, []);
+          byImg.get(p.imgEl).push({ ...p.rect, num: idx + 1 });
+        });
+
+        for (const [imgEl, items] of byImg.entries()) {
+          const slot = imgEl.closest(".page-slot");
+          if (!slot) continue;
+          const overlay = document.createElement("div");
+          overlay.className = "panel-grid-overlay";
+          for (const item of items) {
+            const cell = document.createElement("div");
+            cell.className = "panel-grid-cell";
+            cell.style.left = `${(item.x * 100).toFixed(2)}%`;
+            cell.style.top = `${(item.y * 100).toFixed(2)}%`;
+            cell.style.width = `${(item.w * 100).toFixed(2)}%`;
+            cell.style.height = `${(item.h * 100).toFixed(2)}%`;
+
+            const badge = document.createElement("span");
+            badge.className = "panel-grid-num";
+            badge.textContent = String(item.num);
+            cell.appendChild(badge);
+            overlay.appendChild(cell);
+          }
+          slot.appendChild(overlay);
+        }
+      }
+
+      function findPanelIndexAtPoint(clientX, clientY) {
+        if (!state.detectedPanels.length) return -1;
+        for (let i = 0; i < state.detectedPanels.length; i++) {
+          const p = state.detectedPanels[i];
+          const ir = p.imgEl.getBoundingClientRect();
+          const left = ir.left + p.rect.x * ir.width;
+          const top = ir.top + p.rect.y * ir.height;
+          const right = left + p.rect.w * ir.width;
+          const bottom = top + p.rect.h * ir.height;
+          if (clientX >= left && clientX <= right && clientY >= top && clientY <= bottom) {
+            return i;
+          }
+        }
+        return -1;
+      }
+
+      function showPanelHover(idx) {
+        if (idx < 0 || idx >= state.detectedPanels.length || state.isZooming || prefs.zoomMode !== "panel") {
+          hidePanelHover();
+          return;
+        }
+        if (state.detectedPanels.length <= 1) {
+          hidePanelHover();
+          return;
+        }
+        const p = state.detectedPanels[idx];
+        const ir = p.imgEl.getBoundingClientRect();
+        const left = ir.left + p.rect.x * ir.width;
+        const top = ir.top + p.rect.y * ir.height;
+        const w = p.rect.w * ir.width;
+        const h = p.rect.h * ir.height;
+
+        el.panelHoverBox.style.transform = `translate3d(${left.toFixed(1)}px, ${top.toFixed(1)}px, 0)`;
+        el.panelHoverBox.style.width = `${w.toFixed(1)}px`;
+        el.panelHoverBox.style.height = `${h.toFixed(1)}px`;
+        el.panelHoverTag.textContent = `Panel ${idx + 1} / ${state.detectedPanels.length}`;
+        el.panelHoverBox.classList.add("visible");
+      }
+
+      function hidePanelHover() {
+        el.panelHoverBox.classList.remove("visible");
+      }
+
+      function focusPanel(idx) {
+        if (idx < 0 || idx >= state.detectedPanels.length) return;
+        const panel = state.detectedPanels[idx];
+        hidePanelHover();
+
+        if (!zoomBaseRect) {
+          zoomBaseRect = el.spreadWrapper.getBoundingClientRect();
+        }
+        const imgRect = panel.imgEl.getBoundingClientRect();
+        const curS = pageMotion.curS || 1;
+        // Convert imgRect back to unzoomed coordinates relative to zoomBaseRect
+        const unImgLeft = zoomBaseRect.left + (imgRect.left - zoomBaseRect.left - pageMotion.curX) / curS;
+        const unImgTop = zoomBaseRect.top + (imgRect.top - zoomBaseRect.top - pageMotion.curY) / curS;
+        const unImgW = imgRect.width / curS;
+        const unImgH = imgRect.height / curS;
+
+        const px = unImgLeft + panel.rect.x * unImgW;
+        const py = unImgTop + panel.rect.y * unImgH;
+        const pw = panel.rect.w * unImgW;
+        const ph = panel.rect.h * unImgH;
+
+        const rx = px - zoomBaseRect.left;
+        const ry = py - zoomBaseRect.top;
+        const rcx = rx + pw / 2;
+        const rcy = ry + ph / 2;
+
+        const stageRect = el.stage.getBoundingClientRect();
+        const pad = window.innerWidth < 680 ? 18 : 36;
+        const availW = Math.max(120, stageRect.width - pad * 2);
+        const availH = Math.max(120, stageRect.height - pad * 2);
+        const targetS = Math.max(1.05, Math.min(4.2, Math.min(availW / pw, availH / ph)));
+
+        const vcx = stageRect.left + stageRect.width / 2;
+        const vcy = stageRect.top + stageRect.height / 2;
+
+        pageMotion.tgtX = vcx - zoomBaseRect.left - rcx * targetS;
+        pageMotion.tgtY = vcy - zoomBaseRect.top - rcy * targetS;
+        pageMotion.tgtS = targetS;
+
+        spotlightMotion.panelRel = { rx, ry, rw: pw, rh: ph };
+        spotlightMotion.tgtOp = 1;
+
+        state.isZooming = true;
+        state.activePanelIdx = idx;
+        if (!state.hintDismissed) {
+          state.hintDismissed = true;
+          el.hintPill.classList.add("hidden");
+        }
+        el.stage.classList.add("is-zooming");
+        syncNavButtons();
+        updateHud();
+        el.zoomHud.classList.add("visible");
+        ensureAnimLoop();
+      }
+
+      function movePanelSpatial(dir) {
+        if (prefs.zoomMode !== "panel") {
+          setZoomMode("panel");
+        }
+        if (!state.detectedPanels.length) {
+          refreshDetectedPanels();
+        }
+        if (!state.detectedPanels.length) {
+          // Single splash or undetected page: fall back to page navigation
+          if (dir === "right" || dir === "down") stepPage(prefs.rtl && dir === "right" ? -1 : 1);
+          else stepPage(prefs.rtl && dir === "left" ? 1 : -1);
+          return;
+        }
+
+        // If not currently focused on a panel, enter the first/last sensible panel
+        if (!state.isZooming || state.activePanelIdx < 0) {
+          const idx = (dir === "up" || (dir === "left" && !prefs.rtl) || (dir === "right" && prefs.rtl))
+            ? state.detectedPanels.length - 1
+            : 0;
+          focusPanel(idx);
+          return;
+        }
+
+        const boxes = state.detectedPanels.map((p, idx) => {
+          const ir = p.imgEl.getBoundingClientRect();
+          const left = ir.left + p.rect.x * ir.width;
+          const top = ir.top + p.rect.y * ir.height;
+          const right = left + p.rect.w * ir.width;
+          const bottom = top + p.rect.h * ir.height;
+          return { idx, left, top, right, bottom, cx: (left + right) / 2, cy: (top + bottom) / 2 };
+        });
+
+        const cur = boxes[state.activePanelIdx];
+        const dx = dir === "right" ? 1 : dir === "left" ? -1 : 0;
+        const dy = dir === "down" ? 1 : dir === "up" ? -1 : 0;
+        const isHoriz = dx !== 0;
+
+        let bestIdx = -1;
+        let bestScore = Infinity;
+
+        for (const c of boxes) {
+          if (c.idx === cur.idx) continue;
+          const vx = c.cx - cur.cx;
+          const vy = c.cy - cur.cy;
+          const primary = vx * dx + vy * dy;
+          if (primary <= 4) continue;
+
+          // Ensure candidate actually lies beyond the current panel center in that axis
+          const perp = Math.abs(vx * dy - vy * dx);
+          const overlap = isHoriz
+            ? Math.max(0, Math.min(cur.bottom, c.bottom) - Math.max(cur.top, c.top))
+            : Math.max(0, Math.min(cur.right, c.right) - Math.max(cur.left, c.left));
+
+          // Heavily favor aligned/overlapping neighbors (and break ties in reading order)
+          const alignBonus = overlap > 8 ? 0 : 1200;
+          const readingTie = c.idx * 0.01;
+          const score = alignBonus + primary + perp * 1.45 + readingTie;
+
+          if (score < bestScore) {
+            bestScore = score;
+            bestIdx = c.idx;
+          }
+        }
+
+        if (bestIdx >= 0) {
+          focusPanel(bestIdx);
+          return;
+        }
+
+        // No neighbor in that direction: seamlessly turn page
+        const visible = getVisibleIndices(state.index);
+        const goForward = dir === "down" || (dir === "right" && !prefs.rtl) || (dir === "left" && prefs.rtl);
+        if (goForward && visible[visible.length - 1] < state.pages.length - 1) {
+          state.pendingPanelOnRender = "first";
+          stepPage(1);
+        } else if (!goForward && visible[0] > 0) {
+          state.pendingPanelOnRender = "last";
+          stepPage(-1);
+        } else {
+          showToast(goForward ? "Last panel on final page" : "First panel on page 1");
+        }
+      }
+
+      function stepPanel(delta) {
+        if (prefs.zoomMode !== "panel" || !state.isZooming || state.activePanelIdx < 0) {
+          stepPage(delta);
+          return;
+        }
+        const nextIdx = state.activePanelIdx + delta;
+        if (nextIdx >= 0 && nextIdx < state.detectedPanels.length) {
+          focusPanel(nextIdx);
+          return;
+        }
+        // Seamless page turn into next/prev page's first/last panel
+        const visible = getVisibleIndices(state.index);
+        if (delta > 0 && visible[visible.length - 1] < state.pages.length - 1) {
+          state.pendingPanelOnRender = "first";
+          stepPage(1);
+        } else if (delta < 0 && visible[0] > 0) {
+          state.pendingPanelOnRender = "last";
+          stepPage(-1);
+        } else {
+          showToast(delta > 0 ? "Last panel on final page" : "First panel on page 1");
+        }
+      }
+
+      function damp(current, target, speed, dt) {
+        return current + (target - current) * (1 - Math.exp(-speed * dt));
+      }
+
+      function ensureAnimLoop() {
+        if (animRafId !== null) return;
+        animLastTime = performance.now();
+        animRafId = requestAnimationFrame(stepAnim);
+      }
+
+      function stepAnim(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - animLastTime) / 1000));
+        animLastTime = now;
+        let stillMoving = false;
+
+        // 1. Animate Full-Page Zoom transform
+        const pageSpeed = state.isZooming ? 18 : 14;
+        const dx = Math.abs(pageMotion.tgtX - pageMotion.curX);
+        const dy = Math.abs(pageMotion.tgtY - pageMotion.curY);
+        const ds = Math.abs(pageMotion.tgtS - pageMotion.curS);
+
+        if (dx > 0.08 || dy > 0.08 || ds > 0.0008) {
+          pageMotion.curX = damp(pageMotion.curX, pageMotion.tgtX, pageSpeed, dt);
+          pageMotion.curY = damp(pageMotion.curY, pageMotion.tgtY, pageSpeed, dt);
+          pageMotion.curS = damp(pageMotion.curS, pageMotion.tgtS, pageSpeed, dt);
+          el.spreadWrapper.style.transform =
+            `translate3d(${pageMotion.curX.toFixed(2)}px, ${pageMotion.curY.toFixed(2)}px, 0) scale(${pageMotion.curS.toFixed(4)})`;
+          stillMoving = true;
+        } else {
+          pageMotion.curX = pageMotion.tgtX;
+          pageMotion.curY = pageMotion.tgtY;
+          pageMotion.curS = pageMotion.tgtS;
+          if (pageMotion.curS === 1 && pageMotion.curX === 0 && pageMotion.curY === 0) {
+            el.spreadWrapper.style.transform = "translate3d(0, 0, 0) scale(1)";
+            if (!state.isZooming) zoomBaseRect = null;
+          } else {
+            el.spreadWrapper.style.transform =
+              `translate3d(${pageMotion.curX.toFixed(2)}px, ${pageMotion.curY.toFixed(2)}px, 0) scale(${pageMotion.curS.toFixed(4)})`;
+          }
+        }
+
+        // 2. Animate Loupe / Lens
+        const lensFollowSpeed = state.isZooming ? 22 : 16;
+        const lensFadeSpeed = state.isZooming ? 20 : 18;
+        const ld =
+          Math.abs(lensMotion.tgtX - lensMotion.curX) +
+          Math.abs(lensMotion.tgtY - lensMotion.curY) +
+          Math.abs(lensMotion.tgtImgX - lensMotion.curImgX) +
+          Math.abs(lensMotion.tgtImgY - lensMotion.curImgY) +
+          Math.abs(lensMotion.tgtImgS - lensMotion.curImgS) * 100 +
+          Math.abs(lensMotion.tgtPop - lensMotion.curPop) * 100 +
+          Math.abs(lensMotion.tgtOp - lensMotion.curOp) * 100;
+
+        if (ld > 0.15) {
+          lensMotion.curX = damp(lensMotion.curX, lensMotion.tgtX, lensFollowSpeed, dt);
+          lensMotion.curY = damp(lensMotion.curY, lensMotion.tgtY, lensFollowSpeed, dt);
+          lensMotion.curPop = damp(lensMotion.curPop, lensMotion.tgtPop, lensFadeSpeed, dt);
+          lensMotion.curOp = damp(lensMotion.curOp, lensMotion.tgtOp, lensFadeSpeed, dt);
+          lensMotion.curImgX = damp(lensMotion.curImgX, lensMotion.tgtImgX, lensFollowSpeed, dt);
+          lensMotion.curImgY = damp(lensMotion.curImgY, lensMotion.tgtImgY, lensFollowSpeed, dt);
+          lensMotion.curImgS = damp(lensMotion.curImgS, lensMotion.tgtImgS, lensFollowSpeed, dt);
+
+          el.loupe.style.opacity = lensMotion.curOp.toFixed(3);
+          el.loupe.style.transform =
+            `translate3d(${lensMotion.curX.toFixed(2)}px, ${lensMotion.curY.toFixed(2)}px, 0) scale(${lensMotion.curPop.toFixed(4)})`;
+          el.loupeImg.style.transform =
+            `translate3d(${lensMotion.curImgX.toFixed(2)}px, ${lensMotion.curImgY.toFixed(2)}px, 0) scale(${lensMotion.curImgS.toFixed(4)})`;
+          stillMoving = true;
+        } else {
+          lensMotion.curX = lensMotion.tgtX;
+          lensMotion.curY = lensMotion.tgtY;
+          lensMotion.curPop = lensMotion.tgtPop;
+          lensMotion.curOp = lensMotion.tgtOp;
+          lensMotion.curImgX = lensMotion.tgtImgX;
+          lensMotion.curImgY = lensMotion.tgtImgY;
+          lensMotion.curImgS = lensMotion.tgtImgS;
+
+          el.loupe.style.opacity = lensMotion.curOp.toFixed(3);
+          el.loupe.style.transform =
+            `translate3d(${lensMotion.curX.toFixed(2)}px, ${lensMotion.curY.toFixed(2)}px, 0) scale(${lensMotion.curPop.toFixed(4)})`;
+          el.loupeImg.style.transform =
+            `translate3d(${lensMotion.curImgX.toFixed(2)}px, ${lensMotion.curImgY.toFixed(2)}px, 0) scale(${lensMotion.curImgS.toFixed(4)})`;
+          if (!state.isZooming && lensMotion.curOp <= 0.01) {
+            activeLensTarget = null;
+          }
+        }
+
+        // 3. Animate Panel Spotlight Overlay in lockstep with zoom transform
+        const spDiff = Math.abs(spotlightMotion.tgtOp - spotlightMotion.curOp);
+        if (spDiff > 0.008) {
+          spotlightMotion.curOp = damp(spotlightMotion.curOp, spotlightMotion.tgtOp, state.isZooming ? 16 : 14, dt);
+          stillMoving = true;
+        } else {
+          spotlightMotion.curOp = spotlightMotion.tgtOp;
+        }
+        if (spotlightMotion.curOp > 0.01 && spotlightMotion.panelRel && zoomBaseRect) {
+          const { rx, ry, rw, rh } = spotlightMotion.panelRel;
+          const s = pageMotion.curS;
+          const sl = zoomBaseRect.left + pageMotion.curX + rx * s;
+          const st = zoomBaseRect.top + pageMotion.curY + ry * s;
+          el.panelSpotlight.style.transform = `translate3d(${sl.toFixed(1)}px, ${st.toFixed(1)}px, 0)`;
+          el.panelSpotlight.style.width = `${(rw * s).toFixed(1)}px`;
+          el.panelSpotlight.style.height = `${(rh * s).toFixed(1)}px`;
+          el.panelSpotlight.style.opacity = spotlightMotion.curOp.toFixed(3);
+        } else {
+          el.panelSpotlight.style.opacity = "0";
+          if (!state.isZooming && spotlightMotion.curOp <= 0.01) spotlightMotion.panelRel = null;
+        }
+
+        if (stillMoving || state.isZooming) {
+          animRafId = requestAnimationFrame(stepAnim);
+        } else {
+          animRafId = null;
+        }
+      }
+
+      function computePageTarget(clientX, clientY) {
+        if (!zoomBaseRect) return;
+        const S = prefs.zoomScale;
+        const W = zoomBaseRect.width;
+        const H = zoomBaseRect.height;
+
+        const nx = Math.max(0, Math.min(1, (clientX - zoomBaseRect.left) / Math.max(1, W)));
+        const ny = Math.max(0, Math.min(1, (clientY - zoomBaseRect.top) / Math.max(1, H)));
+
+        pageMotion.tgtX = nx * W * (1 - S);
+        pageMotion.tgtY = ny * H * (1 - S);
+        pageMotion.tgtS = S;
+      }
+
+      function computeLensTarget(clientX, clientY, snapPosition = false) {
+        if (!activeLensTarget) return;
+        const rect = activeLensTarget.getBoundingClientRect();
+        const S = prefs.zoomScale;
+        const lensW = el.loupe.offsetWidth;
+        const lensH = el.loupe.offsetHeight;
+
+        let left = clientX - lensW / 2;
+        let top;
+        if (activePointerType === "touch") {
+          const fingerGap = 44;
+          top = clientY - lensH - fingerGap;
+          if (top < 8) top = clientY + fingerGap;
+        } else {
+          top = clientY - lensH / 2;
+        }
+        left = Math.max(8, Math.min(window.innerWidth - lensW - 8, left));
+        top = Math.max(8, Math.min(window.innerHeight - lensH - 8, top));
+
+        const relX = clientX - rect.left;
+        const relY = clientY - rect.top;
+        el.loupeImg.style.width = `${rect.width}px`;
+        el.loupeImg.style.height = `${rect.height}px`;
+        const tx = lensW / 2 - relX * S;
+        const ty = lensH / 2 - relY * S;
+
+        lensMotion.tgtX = left;
+        lensMotion.tgtY = top;
+        lensMotion.tgtImgX = tx;
+        lensMotion.tgtImgY = ty;
+        lensMotion.tgtImgS = S;
+        lensMotion.tgtPop = 1;
+        lensMotion.tgtOp = 1;
+
+        if (snapPosition) {
+          lensMotion.curX = left;
+          lensMotion.curY = top;
+          lensMotion.curImgX = tx;
+          lensMotion.curImgY = ty;
+          lensMotion.curImgS = Math.max(1, S * 0.72);
+          lensMotion.curPop = 0.88;
+          lensMotion.curOp = 0;
+        }
+        el.loupeBadge.textContent = formatZoom(S);
+      }
+
+      let downInfo = null;
+      const TAP_MOVE_THRESHOLD = 10;
+
+      function enterZoom(img, clientX, clientY, pointerType) {
+        state.isZooming = true;
+        activePointerType = pointerType || "mouse";
+        lastPointerX = clientX;
+        lastPointerY = clientY;
+
+        if (!state.hintDismissed) {
+          state.hintDismissed = true;
+          el.hintPill.classList.add("hidden");
+        }
+
+        el.stage.classList.add("is-zooming");
+        updateHud();
+        el.zoomHud.classList.add("visible");
+
+        if (prefs.zoomMode !== "lens") {
+          // Reuse cached unzoomed rect if re-entering mid-exit so there is zero jump
+          if (!zoomBaseRect) {
+            zoomBaseRect = el.spreadWrapper.getBoundingClientRect();
+          }
+          computePageTarget(clientX, clientY);
+        } else {
+          const isFresh = lensMotion.curOp < 0.05;
+          activeLensTarget = img;
+          el.loupeImg.src = img.src;
+          computeLensTarget(clientX, clientY, isFresh);
+        }
+        ensureAnimLoop();
+      }
+
+      function updateZoomTargetAt(clientX, clientY) {
+        lastPointerX = clientX;
+        lastPointerY = clientY;
+
+        if (prefs.zoomMode !== "lens") {
+          computePageTarget(clientX, clientY);
+        } else {
+          const imgs = el.spread.querySelectorAll(".page-slot img");
+          for (const candidate of imgs) {
+            const r = candidate.getBoundingClientRect();
+            if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+              if (candidate !== activeLensTarget) {
+                activeLensTarget = candidate;
+                el.loupeImg.src = candidate.src;
+              }
+              break;
+            }
+          }
+          computeLensTarget(clientX, clientY, false);
+        }
+        ensureAnimLoop();
+      }
+
+      function handlePointerDown(e) {
+        if (!e.isPrimary) return;
+        if (e.target.closest(".nav-arrow")) return;
+        if (e.pointerType === "mouse" && e.button !== 0) {
+          if (e.button === 2 && state.isZooming) endZoom();
+          return;
+        }
+        const img = e.target.closest(".page-slot img");
+        if (!img && !state.isZooming) return;
+
+        e.preventDefault();
+        activePointerType = e.pointerType || "mouse";
+        downInfo = {
+          id: e.pointerId,
+          type: activePointerType,
+          x: e.clientX,
+          y: e.clientY,
+          moved: false,
+          img
+        };
+      }
+
+      function handlePointerMove(e) {
+        if (downInfo && e.pointerId === downInfo.id) {
+          const dist = Math.hypot(e.clientX - downInfo.x, e.clientY - downInfo.y);
+          if (dist > TAP_MOVE_THRESHOLD) downInfo.moved = true;
+        }
+        if (!state.isZooming) {
+          if (prefs.zoomMode === "panel" && e.pointerType !== "touch") {
+            if (!el.stage.contains(e.target) || e.target.closest(".nav-arrow")) {
+              hidePanelHover();
+              return;
+            }
+            const hoverIdx = findPanelIndexAtPoint(e.clientX, e.clientY);
+            showPanelHover(hoverIdx);
+          }
+          return;
+        }
+        // In Panel Mode, view stays cleanly locked on the active panel
+        if (state.activePanelIdx >= 0) return;
+
+        if (e.pointerType === "touch") {
+          if (!downInfo || e.pointerId !== downInfo.id) return;
+        } else {
+          if (!e.isPrimary) return;
+          if (!el.stage.contains(e.target)) return;
+        }
+        activePointerType = e.pointerType || activePointerType;
+        updateZoomTargetAt(e.clientX, e.clientY);
+      }
+
+      function handlePointerUp(e) {
+        if (!downInfo || e.pointerId !== downInfo.id) return;
+        const info = downInfo;
+        downInfo = null;
+
+        if (!info.moved) {
+          if (state.isZooming) {
+            endZoom();
+          } else if (info.img) {
+            if (prefs.zoomMode === "panel" && state.detectedPanels.length > 1) {
+              const idx = findPanelIndexAtPoint(e.clientX, e.clientY);
+              if (idx >= 0) {
+                activePointerType = info.type;
+                focusPanel(idx);
+                return;
+              }
+            }
+            // Fall back to smooth Full Zoom on covers, splash pages, or gutters
+            enterZoom(info.img, e.clientX, e.clientY, info.type);
+          }
+        }
+      }
+
+      function handlePointerCancel(e) {
+        if (downInfo && e.pointerId === downInfo.id) downInfo = null;
+      }
+
+      function endZoom() {
+        if (!state.isZooming) return;
+        state.isZooming = false;
+        state.activePanelIdx = -1;
+        downInfo = null;
+        el.stage.classList.remove("is-zooming");
+        el.zoomHud.classList.remove("visible");
+        syncNavButtons();
+
+        // Smoothly glide both zoom modes & spotlight back to resting state
+        pageMotion.tgtX = 0;
+        pageMotion.tgtY = 0;
+        pageMotion.tgtS = 1;
+
+        lensMotion.tgtPop = 0.88;
+        lensMotion.tgtOp = 0;
+
+        spotlightMotion.tgtOp = 0;
+
+        ensureAnimLoop();
+      }
+
+      function resetZoomImmediate() {
+        state.isZooming = false;
+        state.activePanelIdx = -1;
+        downInfo = null;
+        hidePanelHover();
+        if (animRafId !== null) {
+          cancelAnimationFrame(animRafId);
+          animRafId = null;
+        }
+        el.stage.classList.remove("is-zooming");
+        el.zoomHud.classList.remove("visible");
+        pageMotion.curX = pageMotion.tgtX = 0;
+        pageMotion.curY = pageMotion.tgtY = 0;
+        pageMotion.curS = pageMotion.tgtS = 1;
+        el.spreadWrapper.style.transform = "translate3d(0, 0, 0) scale(1)";
+
+        lensMotion.curOp = lensMotion.tgtOp = 0;
+        lensMotion.curPop = lensMotion.tgtPop = 0.88;
+        el.loupe.style.opacity = "0";
+        el.loupe.style.transform = "translate3d(0, 0, 0) scale(0.88)";
+
+        spotlightMotion.curOp = spotlightMotion.tgtOp = 0;
+        spotlightMotion.panelRel = null;
+        el.panelSpotlight.style.opacity = "0";
+
+        zoomBaseRect = null;
+        activeLensTarget = null;
+      }
+
+      function updateHud() {
+        if (state.activePanelIdx >= 0) {
+          const totalP = state.detectedPanels.length;
+          const navHint = activePointerType === "touch"
+            ? "Arrows to step · Tap to exit"
+            : "I/J/K/L or ←/→ · Click to exit";
+          el.zoomHud.textContent = `Panel ${state.activePanelIdx + 1} / ${totalP} · ${navHint}`;
+          return;
+        }
+        const hint = activePointerType === "touch"
+          ? "Drag to pan · Tap again to exit"
+          : "Move to pan · Scroll to adjust · Click to exit";
+        el.zoomHud.textContent = `${formatZoom(prefs.zoomScale)} · ${hint}`;
+        el.loupeBadge.textContent = formatZoom(prefs.zoomScale);
+      }
+
+      function setZoomScale(val) {
+        const clamped = Math.max(1.5, Math.min(5.0, Math.round(val * 4) / 4));
+        prefs.zoomScale = clamped;
+        el.zoomRange.value = String(clamped);
+        el.zoomVal.textContent = formatZoom(clamped);
+        updateHud();
+        savePrefs();
+        if (state.isZooming) {
+          if (state.activePanelIdx >= 0) return;
+          if (prefs.zoomMode !== "lens") computePageTarget(lastPointerX, lastPointerY);
+          else computeLensTarget(lastPointerX, lastPointerY, false);
+          ensureAnimLoop();
+        }
+      }
+
+      el.stage.addEventListener("pointerdown", handlePointerDown);
+      el.stage.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        if (state.isZooming) endZoom();
+      });
+      window.addEventListener("pointermove", handlePointerMove);
+      window.addEventListener("pointerup", handlePointerUp);
+      window.addEventListener("pointercancel", handlePointerCancel);
+      window.addEventListener("blur", endZoom);
+      window.addEventListener("resize", () => { if (!state.isZooming) zoomBaseRect = null; });
+      el.stage.addEventListener("scroll", () => { if (!state.isZooming) zoomBaseRect = null; }, { passive: true });
+
+      // Adjust zoom dynamically with wheel while zoomed in
+      el.stage.addEventListener("wheel", (e) => {
+        if (!state.isZooming) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.25 : -0.25;
+        setZoomScale(prefs.zoomScale + delta);
+      }, { passive: false });
+
+      /* -------------------------------------------------------------
+         File / Folder / CBZ (Pure-JS ZIP) / URL Loading
+      ------------------------------------------------------------- */
+      const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|avif|bmp|svg)$/i;
+      const naturalSort = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+
+      function cleanupPages() {
+        for (const p of state.pages) {
+          if (p.isObjectUrl) URL.revokeObjectURL(p.url);
+        }
+        panelCache.clear();
+      }
+
+      function loadPageList(title, pageList) {
+        if (!pageList.length) {
+          showToast("No image pages found.", true);
+          return;
+        }
+        cleanupPages();
+        state.title = title;
+        state.pages = pageList;
+        state.index = 0;
+        syncToolbar();
+        renderThumbnails();
+        renderPage();
+        showToast(`Loaded ${pageList.length} page${pageList.length === 1 ? "" : "s"}`);
+      }
+
+      function loadImageFiles(fileList, titleOverride) {
+        const files = Array.from(fileList)
+          .filter(f => IMAGE_EXT_RE.test(f.name) || f.type.startsWith("image/"))
+          .sort((a, b) => naturalSort(a.webkitRelativePath || a.name, b.webkitRelativePath || b.name));
+
+        if (!files.length) {
+          showToast("No supported images found.", true);
+          return;
+        }
+
+        const firstPath = files[0].webkitRelativePath;
+        const derivedTitle = titleOverride || (firstPath ? firstPath.split("/")[0] : files[0].name.replace(/\.[^.]+$/, ""));
+        const pages = files.map(f => ({
+          name: f.name,
+          url: URL.createObjectURL(f),
+          isObjectUrl: true
+        }));
+        loadPageList(derivedTitle, pages);
+      }
+
+      /* Pure-JS ZIP/CBZ extractor using native DecompressionStream */
+      async function loadCbzFile(file) {
+        try {
+          showToast(`Opening ${file.name}…`);
+          const buffer = await file.arrayBuffer();
+          const bytes = new Uint8Array(buffer);
+          const view = new DataView(buffer);
+
+          // Locate End of Central Directory (EOCD)
+          let eocdOffset = -1;
+          const minOffset = Math.max(0, bytes.length - 65557);
+          for (let i = bytes.length - 22; i >= minOffset; i--) {
+            if (view.getUint32(i, true) === 0x06054b50) {
+              eocdOffset = i;
+              break;
+            }
+          }
+          if (eocdOffset === -1) throw new Error("Invalid ZIP/CBZ archive.");
+
+          const cdCount = view.getUint16(eocdOffset + 10, true);
+          const cdOffset = view.getUint32(eocdOffset + 16, true);
+          const decoder = new TextDecoder("utf-8");
+
+          const entries = [];
+          let pos = cdOffset;
+          for (let i = 0; i < cdCount; i++) {
+            if (view.getUint32(pos, true) !== 0x02014b50) break;
+            const method = view.getUint16(pos + 10, true);
+            const compSize = view.getUint32(pos + 20, true);
+            const nameLen = view.getUint16(pos + 28, true);
+            const extraLen = view.getUint16(pos + 30, true);
+            const commentLen = view.getUint16(pos + 32, true);
+            const localOffset = view.getUint32(pos + 42, true);
+            const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+            pos += 46 + nameLen + extraLen + commentLen;
+
+            if (name.endsWith("/") || name.includes("__MACOSX/") || /(^|\/)\./.test(name)) continue;
+            if (!IMAGE_EXT_RE.test(name)) continue;
+            entries.push({ name, method, compSize, localOffset });
+          }
+
+          if (!entries.length) throw new Error("No comic images found inside archive.");
+          entries.sort((a, b) => naturalSort(a.name, b.name));
+
+          const pages = [];
+          for (const entry of entries) {
+            const lh = entry.localOffset;
+            if (view.getUint32(lh, true) !== 0x04034b50) continue;
+            const lhNameLen = view.getUint16(lh + 26, true);
+            const lhExtraLen = view.getUint16(lh + 28, true);
+            const dataStart = lh + 30 + lhNameLen + lhExtraLen;
+            const compData = bytes.subarray(dataStart, dataStart + entry.compSize);
+
+            let rawBytes;
+            if (entry.method === 0) {
+              rawBytes = compData;
+            } else if (entry.method === 8) {
+              if (typeof DecompressionStream === "undefined") {
+                throw new Error("Your browser doesn't support DecompressionStream for compressed CBZ files.");
+              }
+              const stream = new Blob([compData]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+              const outBuf = await new Response(stream).arrayBuffer();
+              rawBytes = new Uint8Array(outBuf);
+            } else {
+              continue; // unsupported compression method
+            }
+
+            const ext = entry.name.split(".").pop().toLowerCase();
+            const mime = ext === "png" ? "image/png"
+              : ext === "webp" ? "image/webp"
+              : ext === "gif" ? "image/gif"
+              : ext === "avif" ? "image/avif"
+              : ext === "svg" ? "image/svg+xml"
+              : "image/jpeg";
+            const blob = new Blob([rawBytes], { type: mime });
+            pages.push({
+              name: entry.name.split("/").pop(),
+              url: URL.createObjectURL(blob),
+              isObjectUrl: true
+            });
+          }
+
+          loadPageList(file.name.replace(/\.(cbz|zip)$/i, ""), pages);
+        } catch (err) {
+          showToast(err.message || "Could not open archive.", true);
+        }
+      }
+
+      /* -------------------------------------------------------------
+         UI Wiring
+      ------------------------------------------------------------- */
+      function toggleMenu(force) {
+        const willOpen = force !== undefined ? force : !el.openMenu.classList.contains("open");
+        el.openMenu.classList.toggle("open", willOpen);
+      }
+
+      el.btnOpenMenu.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleMenu();
+      });
+
+      document.addEventListener("click", () => toggleMenu(false));
+      el.openMenu.addEventListener("click", (e) => e.stopPropagation());
+
+      document.getElementById("optOpenFiles").addEventListener("click", () => { toggleMenu(false); el.inputFiles.click(); });
+      document.getElementById("optOpenFolder").addEventListener("click", () => { toggleMenu(false); el.inputFolder.click(); });
+      document.getElementById("optOpenCbz").addEventListener("click", () => { toggleMenu(false); el.inputCbz.click(); });
+      document.getElementById("optOpenUrls").addEventListener("click", () => {
+        toggleMenu(false);
+        el.urlModal.classList.add("open");
+        if (activeUrlTab === "range") rangePattern.focus();
+        else el.urlInput.focus();
+      });
+      document.getElementById("optLoadDemo").addEventListener("click", () => {
+        toggleMenu(false);
+        loadPageList("Midnight Frequency #1 (Demo)", DEMO_PAGES.map(p => ({ ...p, isObjectUrl: false })));
+      });
+
+      el.inputFiles.addEventListener("change", (e) => { if (e.target.files.length) loadImageFiles(e.target.files); e.target.value = ""; });
+      el.inputFolder.addEventListener("change", (e) => { if (e.target.files.length) loadImageFiles(e.target.files); e.target.value = ""; });
+      el.inputCbz.addEventListener("change", (e) => { if (e.target.files[0]) loadCbzFile(e.target.files[0]); e.target.value = ""; });
+
+      // URL modal (supports both URL Range pattern & Paste List with inline {01..24} expansion)
+      const MAX_RANGE_PAGES = 500;
+      const tabUrlRange = document.getElementById("tabUrlRange");
+      const tabUrlList = document.getElementById("tabUrlList");
+      const paneUrlRange = document.getElementById("paneUrlRange");
+      const paneUrlList = document.getElementById("paneUrlList");
+      const rangePattern = document.getElementById("rangePattern");
+      const rangeStart = document.getElementById("rangeStart");
+      const rangeEnd = document.getElementById("rangeEnd");
+      const rangePad = document.getElementById("rangePad");
+      const rangePreview = document.getElementById("rangePreview");
+      let activeUrlTab = "range";
+
+      function setUrlTab(tab) {
+        activeUrlTab = tab;
+        const isRange = tab === "range";
+        tabUrlRange.classList.toggle("active", isRange);
+        tabUrlRange.setAttribute("aria-selected", String(isRange));
+        tabUrlList.classList.toggle("active", !isRange);
+        tabUrlList.setAttribute("aria-selected", String(!isRange));
+        paneUrlRange.style.display = isRange ? "flex" : "none";
+        paneUrlList.style.display = isRange ? "none" : "flex";
+      }
+
+      tabUrlRange.addEventListener("click", () => { setUrlTab("range"); rangePattern.focus(); });
+      tabUrlList.addEventListener("click", () => { setUrlTab("list"); el.urlInput.focus(); });
+
+      function expandBraceRange(str) {
+        const match = str.match(/\{(\d+)\.\.(\d+)\}/);
+        if (!match) return [str];
+        const startStr = match[1];
+        const endStr = match[2];
+        const start = parseInt(startStr, 10);
+        const end = parseInt(endStr, 10);
+        const pad = Math.max(
+          startStr.length > 1 && startStr.startsWith("0") ? startStr.length : 0,
+          endStr.length > 1 && endStr.startsWith("0") ? endStr.length : 0
+        );
+        const step = start <= end ? 1 : -1;
+        const count = Math.abs(end - start) + 1;
+        if (count > MAX_RANGE_PAGES) {
+          throw new Error(`Range too large (${count} pages). Maximum is ${MAX_RANGE_PAGES}.`);
+        }
+        const urls = [];
+        for (let i = 0; i < count; i++) {
+          const val = String(start + i * step).padStart(pad, "0");
+          urls.push(str.replace(match[0], val));
+        }
+        return urls;
+      }
+
+      function buildRangeUrls() {
+        const raw = rangePattern.value.trim();
+        if (!/^https?:\/\//i.test(raw)) return { urls: [], error: null };
+
+        // Support inline {01..24} directly in the pattern box
+        if (/\{(\d+)\.\.(\d+)\}/.test(raw)) {
+          return { urls: expandBraceRange(raw), error: null };
+        }
+
+        const start = parseInt(rangeStart.value, 10);
+        const end = parseInt(rangeEnd.value, 10);
+        const pad = Math.max(0, Math.min(6, parseInt(rangePad.value, 10) || 0));
+        if (Number.isNaN(start) || Number.isNaN(end)) {
+          return { urls: [], error: "Enter valid From and To numbers." };
+        }
+        const count = Math.abs(end - start) + 1;
+        if (count > MAX_RANGE_PAGES) {
+          return { urls: [], error: `Range too large (${count} pages). Maximum is ${MAX_RANGE_PAGES}.` };
+        }
+        if (!raw.includes("{num}")) {
+          return { urls: [], error: "Add {num} where the page number goes, or use {01..24}." };
+        }
+        const step = start <= end ? 1 : -1;
+        const urls = [];
+        for (let i = 0; i < count; i++) {
+          const token = String(start + i * step).padStart(pad, "0");
+          urls.push(raw.replaceAll("{num}", token));
+        }
+        return { urls, error: null };
+      }
+
+      function updateRangePreview() {
+        try {
+          const { urls, error } = buildRangeUrls();
+          if (error) {
+            rangePreview.textContent = error;
+            return;
+          }
+          if (!urls.length) {
+            rangePreview.innerHTML = 'Preview will appear here once you enter a valid <code>http(s)://</code> pattern.';
+            return;
+          }
+          const lines = [];
+          lines.push(`<strong>${urls.length} page${urls.length === 1 ? "" : "s"}</strong>`);
+          lines.push(urls[0]);
+          if (urls.length > 1) lines.push(urls[1]);
+          if (urls.length > 3) lines.push("…");
+          if (urls.length > 2) lines.push(urls[urls.length - 1]);
+          rangePreview.innerHTML = lines.map((line, i) => i === 0 ? line : escapeHtml(line)).join("<br/>");
+        } catch (err) {
+          rangePreview.textContent = err.message || "Invalid range.";
+        }
+      }
+
+      function escapeHtml(s) {
+        return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      [rangePattern, rangeStart, rangeEnd, rangePad].forEach(input => {
+        input.addEventListener("input", updateRangePreview);
+      });
+
+      el.btnLoadUrls.addEventListener("click", () => {
+        try {
+          let lines = [];
+          if (activeUrlTab === "range") {
+            const { urls, error } = buildRangeUrls();
+            if (error) {
+              showToast(error, true);
+              return;
+            }
+            lines = urls;
+          } else {
+            const rawLines = el.urlInput.value
+              .split(/\r?\n/)
+              .map(s => s.trim())
+              .filter(s => /^https?:\/\//i.test(s));
+            for (const line of rawLines) {
+              lines.push(...expandBraceRange(line));
+            }
+            if (lines.length > MAX_RANGE_PAGES) {
+              showToast(`Too many URLs (${lines.length}). Maximum is ${MAX_RANGE_PAGES}.`, true);
+              return;
+            }
+          }
+
+          if (!lines.length) {
+            showToast("Enter a valid http(s) URL pattern or list.", true);
+            return;
+          }
+          el.urlModal.classList.remove("open");
+          const pages = lines.map((url, i) => ({
+            name: `Page ${i + 1}`,
+            url,
+            isObjectUrl: false
+          }));
+          loadPageList(`Custom URLs (${pages.length} pages)`, pages);
+        } catch (err) {
+          showToast(err.message || "Could not expand URL range.", true);
+        }
+      });
+
+      // Modal close buttons
+      document.querySelectorAll("[data-close-modal]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.getElementById(btn.dataset.closeModal).classList.remove("open");
+        });
+      });
+      document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
+        backdrop.addEventListener("click", (e) => {
+          if (e.target === backdrop) backdrop.classList.remove("open");
+        });
+      });
+
+      // Zoom controls
+      function setZoomMode(mode) {
+        endZoom();
+        hidePanelHover();
+        prefs.zoomMode = mode;
+        savePrefs();
+        syncToolbar();
+        if (mode === "panel") {
+          refreshDetectedPanels();
+          const n = state.detectedPanels.length;
+          showToast(n > 1 ? `Panels mode: ${n} panels detected` : "Panels mode (single splash — click to zoom)");
+        } else {
+          showToast(mode === "page" ? "Zoom mode: Full Zoom" : "Zoom mode: Lens");
+        }
+      }
+
+      el.modePanel.addEventListener("click", () => setZoomMode("panel"));
+      el.modePage.addEventListener("click", () => setZoomMode("page"));
+      el.modeLens.addEventListener("click", () => setZoomMode("lens"));
+      el.btnGrid.addEventListener("click", () => {
+        prefs.showGrid = !prefs.showGrid;
+        savePrefs();
+        syncToolbar();
+      });
+      el.zoomRange.addEventListener("input", () => setZoomScale(Number(el.zoomRange.value)));
+
+      // Layout / Fit / Direction
+      el.layoutSingle.addEventListener("click", () => { prefs.doublePage = false; savePrefs(); syncToolbar(); renderPage(); });
+      el.layoutDouble.addEventListener("click", () => { prefs.doublePage = true; savePrefs(); syncToolbar(); renderPage(); });
+      el.btnCover.addEventListener("click", () => { prefs.coverAlone = !prefs.coverAlone; savePrefs(); syncToolbar(); renderPage(); });
+      el.btnDirection.addEventListener("click", () => { prefs.rtl = !prefs.rtl; savePrefs(); syncToolbar(); renderPage(); });
+      el.fitHeight.addEventListener("click", () => { prefs.fit = "height"; savePrefs(); syncToolbar(); });
+      el.fitWidth.addEventListener("click", () => { prefs.fit = "width"; savePrefs(); syncToolbar(); });
+
+      // Navigation (step panel-by-panel when framed in Panels mode)
+      el.btnPrev.addEventListener("click", () => stepPanel(-1));
+      el.btnNext.addEventListener("click", () => stepPanel(1));
+      el.navPrev.addEventListener("click", (e) => { e.stopPropagation(); stepPanel(prefs.rtl ? 1 : -1); });
+      el.navNext.addEventListener("click", (e) => { e.stopPropagation(); stepPanel(prefs.rtl ? -1 : 1); });
+      el.navPrev.addEventListener("pointerdown", (e) => e.stopPropagation());
+      el.navNext.addEventListener("pointerdown", (e) => e.stopPropagation());
+      el.stage.addEventListener("pointerleave", hidePanelHover);
+
+      el.pageSlider.addEventListener("input", () => goToPage(Number(el.pageSlider.value)));
+
+      // Thumbnails
+      el.btnThumbs.addEventListener("click", () => {
+        state.thumbsOpen = !state.thumbsOpen;
+        el.thumbDrawer.classList.toggle("open", state.thumbsOpen);
+        el.btnThumbs.classList.toggle("active", state.thumbsOpen);
+      });
+
+      // Shortcuts modal
+      el.btnShortcuts.addEventListener("click", () => el.shortcutsModal.classList.add("open"));
+
+      // Fullscreen
+      el.btnFullscreen.addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+
+      /* -------------------------------------------------------------
+         Drag & Drop
+      ------------------------------------------------------------- */
+      let dragDepth = 0;
+      window.addEventListener("dragenter", (e) => {
+        e.preventDefault();
+        dragDepth++;
+        el.dropOverlay.classList.add("visible");
+      });
+      window.addEventListener("dragover", (e) => e.preventDefault());
+      window.addEventListener("dragleave", (e) => {
+        e.preventDefault();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) el.dropOverlay.classList.remove("visible");
+      });
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        el.dropOverlay.classList.remove("visible");
+        const files = e.dataTransfer?.files;
+        if (!files || !files.length) return;
+        const archive = Array.from(files).find(f => /\.(cbz|zip)$/i.test(f.name));
+        if (archive) loadCbzFile(archive);
+        else loadImageFiles(files);
+      });
+
+      /* -------------------------------------------------------------
+         Keyboard Shortcuts
+      ------------------------------------------------------------- */
+      window.addEventListener("keydown", (e) => {
+        const tag = document.activeElement?.tagName;
+        if (tag === "TEXTAREA" || tag === "INPUT") return;
+
+        if (e.key === "Escape") {
+          endZoom();
+          el.urlModal.classList.remove("open");
+          el.shortcutsModal.classList.remove("open");
+          toggleMenu(false);
+          return;
+        }
+        const lower = e.key.toLowerCase();
+        if (lower === "i") {
+          e.preventDefault();
+          movePanelSpatial("up");
+        } else if (lower === "j") {
+          e.preventDefault();
+          movePanelSpatial("left");
+        } else if (lower === "k") {
+          e.preventDefault();
+          movePanelSpatial("down");
+        } else if (lower === "l") {
+          e.preventDefault();
+          movePanelSpatial("right");
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          stepPanel(prefs.rtl ? -1 : 1);
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          stepPanel(prefs.rtl ? 1 : -1);
+        } else if (e.key === " ") {
+          e.preventDefault();
+          stepPanel(e.shiftKey ? -1 : 1);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          goToPage(0);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          goToPage(state.pages.length - 1);
+        } else if (e.key.toLowerCase() === "m") {
+          const modes = ["panel", "page", "lens"];
+          const next = modes[(modes.indexOf(prefs.zoomMode) + 1) % modes.length];
+          setZoomMode(next);
+        } else if (e.key.toLowerCase() === "g") {
+          if (prefs.zoomMode !== "panel") setZoomMode("panel");
+          prefs.showGrid = !prefs.showGrid;
+          savePrefs();
+          syncToolbar();
+        } else if (e.key.toLowerCase() === "z") {
+          const steps = [2.0, 2.5, 3.0, 4.0];
+          const next = steps.find(s => s > prefs.zoomScale + 0.01) ?? steps[0];
+          setZoomScale(next);
+          showToast(`Zoom level: ${formatZoom(next)}`);
+        } else if (e.key.toLowerCase() === "t") {
+          el.btnThumbs.click();
+        } else if (e.key.toLowerCase() === "f") {
+          el.btnFullscreen.click();
+        } else if (e.key === "1") {
+          prefs.doublePage = false; savePrefs(); syncToolbar(); renderPage();
+        } else if (e.key === "2") {
+          prefs.doublePage = true; savePrefs(); syncToolbar(); renderPage();
+        } else if (e.key === "?") {
+          el.shortcutsModal.classList.add("open");
+        }
+      });
+
+      /* -------------------------------------------------------------
+         Init
+      ------------------------------------------------------------- */
+      syncToolbar();
+      renderThumbnails();
+      renderPage();
+    })();
+  </script>
+</body>
+</html>
